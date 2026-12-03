@@ -5,6 +5,11 @@ import { STD, cls, divOf, fightHome, fmapAll, getE, isDivElig, pc, physDecay, pr
 import { isOnRoster } from '../ui.js';
 import { XEXP } from '../export.js';
 
+/* Gancho da Fase 3: deixa o roteador escolher a aba do Estúdio antes de
+   abrir a tela (Cards / Cruzador / Máquina do Tempo / Viradas). Atribuído
+   pelo IIFE abaixo; o binding é vivo (ESM). */
+export let setStudioTab = null;
+
 export function homeD(r) { const f = fmapAll().get(r.fid); if (!f) return 0; const h = fightHome(f); return !h ? 0 : (mid((h === 'a' ? f.a : f.b).id) === r.ix ? 1 : -1); }
 
 export const wearD = r => { const m = wearIdx(); return (m.get(r.fid + '|' + r.ix) || 0) - (m.get(r.fid + '|' + r.iy) || 0); };
@@ -488,7 +493,8 @@ export const wearD = r => { const m = wearIdx(); return (m.get(r.fid + '|' + r.i
     draw();
   }
   const pxt = window.XT; window.XT = () => [...(pxt ? pxt() : []), ['studio', T('Studio', 'Estúdio')]];
-  window.XCARD = id => { Z.tab = 'cards'; Z.a = id; if (location.hash === '#/studio') vStudio(); };
+  setStudioTab = t => { if (['cards', 'cross', 'tm', 'cb'].includes(t)) Z.tab = t; };
+  window.XCARD = id => { Z.tab = 'cards'; Z.a = id; if (location.hash === '#/lab/cards' || location.hash === '#/studio') vStudio(); };
   window.XV = {...(window.XV || {}), studio: vStudio};
-  const pxp = window.XP; window.XP = id => (pxp ? pxp(id) : '') + (Z.cards && Z.cards[id] ? `<div class="acts"><a class="btn" href="#/studio/${id}">${T('See the card', 'Ver o card')}</a></div>` : '');
+  const pxp = window.XP; window.XP = id => (pxp ? pxp(id) : '') + (Z.cards && Z.cards[id] ? `<div class="acts"><a class="btn" href="#/lab/cards/${id}">${T('See the card', 'Ver o card')}</a></div>` : '');
 })();
