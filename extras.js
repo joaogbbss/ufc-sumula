@@ -633,4 +633,8 @@
   const pT = window.XT, pV = window.XV;
   window.XT = () => [...(pT ? pT() : []), ['extras', 'Extras']];
   window.XV = { ...(pV || {}), extras: view };
+  /* Gancho de navegação (Fase 3): deixa o roteador escolher a aba antes de
+     abrir a tela (Roster, Radar, DNA, Matchmaker, Juiz, Card dos sonhos...).
+     Só muda o estado; o desenho acontece no view() seguinte. */
+  window.XTAB = t => { if (TABS().some(([k]) => k === t)) X.tab = t; };
 })();
