@@ -407,12 +407,13 @@ async function fetchJson(n) {
 }
 
 async function init() {
-  const [ev, fg, fi, ov, meta, up, ph, ros] = await Promise.all(['events', 'fights', 'fighters', 'overrides', 'meta', 'upcoming', 'photos', 'roster'].map(fetchJson));
+  // Lutador Ideal depende de analytics.json: carregar junto com o resto,
+  // em paralelo, ANTES de route() — antes era buscado em segundo plano
+  // (.then sem await) e a aba podia renderizar com S.an ainda vazio.
+  const [ev, fg, fi, ov, meta, up, ph, ros, dd, urk, an] = await Promise.all(['events', 'fights', 'fighters', 'overrides', 'meta', 'upcoming', 'photos', 'roster', 'decisions', 'ufc_rankings', 'analytics'].map(fetchJson));
     S.pu = (ph && ph.photos) || null; S.rej = ph && ph.rej ? new Set(ph.rej) : null;   // fotos verificadas pelo photos.py
     S.ros = ros || null;
-    fetchJson('decisions').then(j => { S.dd = j; }).catch(() => { S.dd = null; });
-    fetchJson('ufc_rankings').then(j => { S.urk = j; }).catch(() => { S.urk = null; });
-    fetchJson('analytics').then(j => { S.an = j; }).catch(() => { S.an = null; });
+    S.dd = dd || null; S.urk = urk || null; S.an = an || null;
   if (ov) S.ov = {merges:{}, div:{}, exclude:[], ...ov};
   S.ev = ev || [];
   S.meta = meta || {};
@@ -2929,7 +2930,19 @@ function computeIdeal(era, dv) {
   return out;
 }
 
-function vIdeal() {
+async function vIdeal() {
+  // Defesa em profundidade: se analytics.json ainda não chegou (ex.: abriu
+  // direto em #/ideal, ou o fetch de 12s falhou), espera por ele em vez de
+  // renderizar o esqueleto vazio — computeIdeal() precisa de S.an.fighters.
+  if (!S.an) {
+    M(`<h1>${T('Ideal Fighter — Anatomical Codex', 'Lutador Ideal — Códice Anatômico')}</h1><p class="mu" style="padding:1rem 0">${T('Loading analytics…', 'Carregando análises…')}</p>`);
+    S.an = await fetchJson('analytics');
+    if (!S.an) {
+      M(`<h1>${T('Ideal Fighter — Anatomical Codex', 'Lutador Ideal — Códice Anatômico')}</h1><p class="empty">${T('analytics.json not found.', 'analytics.json não encontrado.')}</p>`);
+      return;
+    }
+    if ((location.hash.split('/')[1] || 'home') !== 'ideal') return;
+  }
   const divs = STD;
   M(`<h1>${T('Ideal Fighter — Anatomical Codex', 'Lutador Ideal — Códice Anatômico')}<span class="xbar" data-xk="ideal"></span></h1>
   <div class="ctl">
