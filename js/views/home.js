@@ -42,7 +42,7 @@ export function vHome() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap"><b>${esc(nx.name)}</b><span class="tag">${fmt(nx.date)} · ${when}</span></div>
       <p class="mu sm" style="margin:.25rem 0 0">${esc(nx.location || '')} · ${nx.fights?.length || 0} ${T('fights', 'lutas')}</p>
       ${mainHtml}
-      <div class="acts" style="margin-top:.8rem;margin-bottom:0"><a class="btn" href="#/events">${T('Full card & picks', 'Card completo & palpites')}</a>${mf ? `<a class="btn" href="#/sim/${mid(mf.a.id)}/${mid(mf.b.id)}">${T('Simulate main event', 'Simular luta principal')}</a>` : ''}</div>
+      <div class="acts" style="margin-top:.8rem;margin-bottom:0"><a class="btn" href="#/central/eventos">${T('Full card & picks', 'Card completo & palpites')}</a>${mf ? `<a class="btn" href="#/lab/sim/${mid(mf.a.id)}/${mid(mf.b.id)}">${T('Simulate main event', 'Simular luta principal')}</a>` : ''}</div>
     </div>`;
   }
 
@@ -50,7 +50,7 @@ export function vHome() {
   <p class="mu sm">${S.ev.length} ${T('events', 'eventos')} · ${S.fg.length.toLocaleString(S.pt ? 'pt-BR' : 'en-US')} ${T('fights', 'lutas')} · ${S.F.size.toLocaleString(S.pt ? 'pt-BR' : 'en-US')} ${T('fighters', 'lutadores')}</p>
   <div class="card" style="padding:.85rem 1.1rem;display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;border-left:3px solid var(--gd)">
     <div><b>🎮 ${T('UFC Lab Games: Secret DNA & Matchmaker Mode', 'Games Súmula UFC: DNA Secreto & Modo Matchmaker')}</b><div class="mu sm">${T('Guess today’s mystery fighter from their tactical radar or build a 5-fight card under a salary cap.', 'Adivinhe o lutador do dia pelo radar tático ou monte um card de 5 lutas sob teto salarial.')}</div></div>
-    <a class="btn" style="background:var(--gd);color:#000" href="#/extras">${T('Play now', 'Jogar agora')}</a>
+    <a class="btn" style="background:var(--gd);color:#000" href="#/jogos">${T('Play now', 'Jogar agora')}</a>
   </div>
   ${upHtml}
   <h2>${T('Current UFC Champions', 'Campeões Atuais do UFC')}</h2>
