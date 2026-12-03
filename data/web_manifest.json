@@ -1,0 +1,265 @@
+{
+ "v": 1,
+ "generated": "2026-12-03T21:59:57Z",
+ "n_fights": 9021,
+ "n_events": 799,
+ "years": [
+  "1993",
+  "1994",
+  "1995",
+  "1996",
+  "1997",
+  "1998",
+  "1999",
+  "2000",
+  "2001",
+  "2002",
+  "2003",
+  "2004",
+  "2005",
+  "2006",
+  "2007",
+  "2008",
+  "2009",
+  "2010",
+  "2011",
+  "2012",
+  "2013",
+  "2014",
+  "2015",
+  "2016",
+  "2017",
+  "2018",
+  "2019",
+  "2020",
+  "2021",
+  "2022",
+  "2023",
+  "2024",
+  "2025",
+  "2026"
+ ],
+ "chunks": {
+  "1993": {
+   "file": "fights_chunks/1993.json",
+   "n_fights": 8,
+   "bytes": 12759,
+   "sha256": "87c0cca81bc283820ad6f691eca5791ed90f90dea9c9c945e290d145d8ef08bf"
+  },
+  "1994": {
+   "file": "fights_chunks/1994.json",
+   "n_fights": 31,
+   "bytes": 47212,
+   "sha256": "f22a05653a19506d2db3b85f0f49655814f36ee194246be3c2364bd94b3b6d81"
+  },
+  "1995": {
+   "file": "fights_chunks/1995.json",
+   "n_fights": 40,
+   "bytes": 58691,
+   "sha256": "b690381a8034b1194fac953786539fa223ef3552b5403e3f58ae4f366c0554ad"
+  },
+  "1996": {
+   "file": "fights_chunks/1996.json",
+   "n_fights": 43,
+   "bytes": 62735,
+   "sha256": "fb3a7ea2deabd2abc64883f1ac7c07c2777957a2ade07e42583b88eaf82cac53"
+  },
+  "1997": {
+   "file": "fights_chunks/1997.json",
+   "n_fights": 41,
+   "bytes": 68684,
+   "sha256": "e31df5933284707046d7ec40d522e66aed33ce844f8c7a8062e7e270e0591e08"
+  },
+  "1998": {
+   "file": "fights_chunks/1998.json",
+   "n_fights": 25,
+   "bytes": 40975,
+   "sha256": "31f8718dd08972530ef42eedfe824e2a758fdcfaba1d2178c929fc34359ed03b"
+  },
+  "1999": {
+   "file": "fights_chunks/1999.json",
+   "n_fights": 44,
+   "bytes": 91075,
+   "sha256": "24f0a89c00e4d4e6926a95dd3f9d889c308b6871f64b8600760020f4450d454a"
+  },
+  "2000": {
+   "file": "fights_chunks/2000.json",
+   "n_fights": 43,
+   "bytes": 96714,
+   "sha256": "ffdac4ae3206462765badd400f0d3023d6d67504b25aea6797a91a18736eb9ef"
+  },
+  "2001": {
+   "file": "fights_chunks/2001.json",
+   "n_fights": 40,
+   "bytes": 95182,
+   "sha256": "be9ce5bc884baf3a22b54c05d362d075c3b656f273c2628e651bd23d30b20408"
+  },
+  "2002": {
+   "file": "fights_chunks/2002.json",
+   "n_fights": 53,
+   "bytes": 122859,
+   "sha256": "d5afd7853cb2f3eaec775bbd5184e53d14b0bdc1195e5481a53353a4ad63e439"
+  },
+  "2003": {
+   "file": "fights_chunks/2003.json",
+   "n_fights": 41,
+   "bytes": 94455,
+   "sha256": "5e120b5747d1af6a7c95201e0ee744efa6578f5b90d2df4d9b10925a7984863a"
+  },
+  "2004": {
+   "file": "fights_chunks/2004.json",
+   "n_fights": 39,
+   "bytes": 83326,
+   "sha256": "471c48982aac1132259c1dbcd634a94d10e288344a058e5d4735362ce3032f13"
+  },
+  "2005": {
+   "file": "fights_chunks/2005.json",
+   "n_fights": 80,
+   "bytes": 173551,
+   "sha256": "47af5245eedb8acaca52ed2fc54f5bdf4a9913674beca5369d393030dd216538"
+  },
+  "2006": {
+   "file": "fights_chunks/2006.json",
+   "n_fights": 158,
+   "bytes": 353825,
+   "sha256": "56ebc711955e558f67255706c2a7190de7c419308eabe95819de1bc284e0dfc9"
+  },
+  "2007": {
+   "file": "fights_chunks/2007.json",
+   "n_fights": 171,
+   "bytes": 391912,
+   "sha256": "437365d156e134cd8163052fecc8fed6dcc99ef9b2c715ee22df389413d809a7"
+  },
+  "2008": {
+   "file": "fights_chunks/2008.json",
+   "n_fights": 201,
+   "bytes": 455523,
+   "sha256": "f6f51458b9a6fe2cc3a0b78332e98e59b8904121e03166837a64b3b3cae003c2"
+  },
+  "2009": {
+   "file": "fights_chunks/2009.json",
+   "n_fights": 215,
+   "bytes": 508713,
+   "sha256": "6772848081d79cedd1d3f0c3d548759fdc27db9b5f47a483e373f8f728e87b2e"
+  },
+  "2010": {
+   "file": "fights_chunks/2010.json",
+   "n_fights": 253,
+   "bytes": 625812,
+   "sha256": "551ec3d3ad35f7daedffb4781321e7120e2be79c32dfeade9cd7416fdfac373f"
+  },
+  "2011": {
+   "file": "fights_chunks/2011.json",
+   "n_fights": 300,
+   "bytes": 728527,
+   "sha256": "3d40af3d9b07384387ca1043409cdbd99d26605c1b112eec99db0f8332ace11f"
+  },
+  "2012": {
+   "file": "fights_chunks/2012.json",
+   "n_fights": 341,
+   "bytes": 825053,
+   "sha256": "b9d51e5a95aa84235368e8b81e30c5c829eb7fd8ceae8000a99dbbb2f280ddae"
+  },
+  "2013": {
+   "file": "fights_chunks/2013.json",
+   "n_fights": 386,
+   "bytes": 938301,
+   "sha256": "122a5bba240803b9fb64a8f3d0478b9058ab3d0fa2fa4c55375b550a235c5274"
+  },
+  "2014": {
+   "file": "fights_chunks/2014.json",
+   "n_fights": 503,
+   "bytes": 1240038,
+   "sha256": "9f42c007a863f80e92aa4d2108722075d1335f996955e269d1b84fd917fc4170"
+  },
+  "2015": {
+   "file": "fights_chunks/2015.json",
+   "n_fights": 473,
+   "bytes": 1164835,
+   "sha256": "b838c9aaa592104f9a061fd4f284a4aca9eec33bb13acdc786341cbe0f35fbcd"
+  },
+  "2016": {
+   "file": "fights_chunks/2016.json",
+   "n_fights": 493,
+   "bytes": 1235825,
+   "sha256": "cb84eb4a1df8a986d1f804f46d007480158eecfb4e42dcf00785fcc1bc5bf236"
+  },
+  "2017": {
+   "file": "fights_chunks/2017.json",
+   "n_fights": 457,
+   "bytes": 1140613,
+   "sha256": "1a6dd48fefef7061a47c56e10de78f9693e5f5c4927ca407783e44e74d4884ba"
+  },
+  "2018": {
+   "file": "fights_chunks/2018.json",
+   "n_fights": 474,
+   "bytes": 1181677,
+   "sha256": "8d917f0523c7ae2dddf61aae453ac23ad53e90368b71a44f3652d579ee812745"
+  },
+  "2019": {
+   "file": "fights_chunks/2019.json",
+   "n_fights": 516,
+   "bytes": 1301205,
+   "sha256": "b34c5b213c2ff9f5661879f45622a49a5fa6fcfb818ce562d6c0df9cf7ac7619"
+  },
+  "2020": {
+   "file": "fights_chunks/2020.json",
+   "n_fights": 456,
+   "bytes": 1141818,
+   "sha256": "28b38b27dbf4e9e5431b8d1136954b678bac8095ca3e4dc43cf6bbd079f82cab"
+  },
+  "2021": {
+   "file": "fights_chunks/2021.json",
+   "n_fights": 509,
+   "bytes": 1290894,
+   "sha256": "270e07eb99cc6ab2340c27584d0c68dd553f636d087e4897f1849191ea1dbaff"
+  },
+  "2022": {
+   "file": "fights_chunks/2022.json",
+   "n_fights": 511,
+   "bytes": 1273418,
+   "sha256": "244acf8f48379d6d885e57b4dbdcb3984a77236438d3fb4a82ea2a509a8e4b2c"
+  },
+  "2023": {
+   "file": "fights_chunks/2023.json",
+   "n_fights": 520,
+   "bytes": 1289765,
+   "sha256": "92714ea8333911abf6ac0cb042fd88b2e857bb33344c89e281af36b8c9761caa"
+  },
+  "2024": {
+   "file": "fights_chunks/2024.json",
+   "n_fights": 517,
+   "bytes": 1333138,
+   "sha256": "4b2451194f0dc663e445a363683cee5e2d68a150c5e215048ca9a99f1f4180b0"
+  },
+  "2025": {
+   "file": "fights_chunks/2025.json",
+   "n_fights": 520,
+   "bytes": 1284858,
+   "sha256": "c3bfb0197f16001eb283b4de793b5928006c54793a5842dcfe2be199608c9fc9"
+  },
+  "2026": {
+   "file": "fights_chunks/2026.json",
+   "n_fights": 519,
+   "bytes": 1258272,
+   "sha256": "b8ac8c72759b2607651b0b14bcb15e93e6fb27f42b3ada3bf159d42dad932dbe"
+  }
+ },
+ "files": {
+  "fights_index.json": {
+   "bytes": 3790882,
+   "sha256": "7479e5fa281f197ee64b4681428f9e8c9e9b420450121a5f70e1886c4bb42e3a",
+   "n_fights": 9021
+  },
+  "model_features.json": {
+   "bytes": 437686,
+   "sha256": "74025ea235775a7ecc07e21814091b8bc1645675fd5723204bdacd35f618ea13",
+   "n_fights": 9021
+  },
+  "lab_aggregates.json": {
+   "bytes": 86852,
+   "sha256": "293b63c1c60abd0b03adfd312fbf7620dd714d5da92815eb4a76c781c3b97206",
+   "judge_pool": 4082
+  }
+ }
+}
