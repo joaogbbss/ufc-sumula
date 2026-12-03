@@ -57,8 +57,6 @@ jobs:
       - name: Gerar arquivos web particionados (índice, chunks, pré-agregados)
         if: hashFiles('build_web_data.py') != ''
         run: python build_web_data.py
-      - name: Gerar arquivos web particionados (índice, chunks, pré-agregados)
-      - run: python build_web_data.py
       - name: Integrar bases externas (Odds, Ranking Oficial UFC, Perfis)
         run: python enrich_external.py
       - name: Extras
