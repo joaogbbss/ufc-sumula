@@ -54,6 +54,8 @@ jobs:
       - run: python scraper.py --max-minutes 320
       - name: Gerar análises (data/analytics.json)
         run: python analytics.py
+      - name: Gerar arquivos web particionados (índice, chunks, pré-agregados)
+      - run: python build_web_data.py
       - name: Integrar bases externas (Odds, Ranking Oficial UFC, Perfis)
         run: python enrich_external.py
       - name: Extras
