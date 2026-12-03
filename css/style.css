@@ -45,29 +45,44 @@ a{color:inherit;text-decoration:none}
 .brand svg{width:1.75rem;height:1.75rem;flex:none}.brand em{font-style:normal;color:var(--gd)}
 .ico{width:1.05rem;height:1.05rem;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.16em}
 
-/* ---- Native APK Bottom Bar (Mobile) & Codex Tabs (Desktop) ---- */
-nav{
+/* ---- Native APK Bottom Bar (Mobile) & Codex Tabs (Desktop) ----
+   Fase 3: a barra de pilares (#nv) tem 4 itens (Central, Lutadores, Lab,
+   Jogos). No celular ela fica fixa embaixo; no desktop, no topo. */
+#nv{
   position:fixed;inset:auto 0 0;display:flex;z-index:18;
   background:color-mix(in srgb,var(--bg2) 94%,transparent);backdrop-filter:blur(16px);
   border-top:1px solid var(--ln2);padding-bottom:env(safe-area-inset-bottom);
   box-shadow:0 -6px 24px rgba(0,0,0,.35);
 }
-nav a,nav .more{
+#nv a{
   flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;
   padding:.5rem .2rem .45rem;font:700 .66rem var(--d);letter-spacing:.07em;text-transform:uppercase;
   color:var(--mu);background:none;border:0;clip-path:none;transition:color .18s ease,background .18s ease;
 }
-nav a .ico,nav .more .ico{width:1.15rem;height:1.15rem}
-nav a.on,nav .more.on{color:var(--gd);box-shadow:inset 0 2px var(--gd);background:color-mix(in srgb,var(--gd) 8%,transparent)}
+#nv a .ico{width:1.15rem;height:1.15rem}
+#nv a.on{color:var(--gd);box-shadow:inset 0 2px var(--gd);background:color-mix(in srgb,var(--gd) 8%,transparent)}
 @media(min-width:860px){
   body{padding-bottom:0}
-  nav{position:static;border:0;background:none;backdrop-filter:none;padding:0;gap:.18rem;box-shadow:none}
-  nav a{flex:none;flex-direction:row;gap:.38rem;padding:.42rem .75rem;font-size:.76rem;border-radius:3px;border:1px solid transparent}
-  nav a .ico{width:.95rem;height:.95rem;opacity:.85}
-  nav a:hover{color:var(--tx);border-color:var(--ln);background:color-mix(in srgb,var(--s2) 65%,transparent)}
-  nav a.on{color:var(--ink-on-gd);background:linear-gradient(180deg,var(--gd2),var(--gd));border-color:var(--gd);box-shadow:0 2px 10px color-mix(in srgb,var(--gd) 28%,transparent)}
-  nav a.on .ico{opacity:1}
+  #nv{position:static;border:0;background:none;backdrop-filter:none;padding:0;gap:.18rem;box-shadow:none}
+  #nv a{flex:none;flex-direction:row;gap:.38rem;padding:.42rem .75rem;font-size:.76rem;border-radius:3px;border:1px solid transparent}
+  #nv a .ico{width:.95rem;height:.95rem;opacity:.85}
+  #nv a:hover{color:var(--tx);border-color:var(--ln);background:color-mix(in srgb,var(--s2) 65%,transparent)}
+  #nv a.on{color:var(--ink-on-gd);background:linear-gradient(180deg,var(--gd2),var(--gd));border-color:var(--gd);box-shadow:0 2px 10px color-mix(in srgb,var(--gd) 28%,transparent)}
+  #nv a.on .ico{opacity:1}
 }
+
+/* ---- Sub-navegação do pilar (Fase 3): chips roláveis sob o topo ---- */
+#sub{
+  display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none;
+  max-width:1040px;margin:0 auto;padding:.55rem clamp(.9rem,3.5vw,1.8rem) 0;
+}
+#sub::-webkit-scrollbar{display:none}
+#sub a{
+  flex:none;padding:.4rem .8rem;border:1px solid var(--ln);border-radius:999px;
+  font:700 .78rem var(--b);color:var(--mu);white-space:nowrap;
+}
+#sub a:hover{color:var(--tx);border-color:var(--gd)}
+#sub a.on{color:var(--ink-on-gd);background:linear-gradient(180deg,var(--gd2),var(--gd));border-color:var(--gd)}
 
 /* ---- Main & Heraldic Typography ---- */
 main{max-width:1040px;margin:0 auto;padding:.4rem clamp(.9rem,3.5vw,1.8rem) 2.6rem}
@@ -229,8 +244,6 @@ footer{max-width:1040px;margin:0 auto;padding:.6rem clamp(.9rem,3.5vw,1.8rem) 1.
 .xbar button{font:600 .7rem var(--b);padding:.24rem .5rem;color:var(--mu);border-color:var(--ln);text-transform:none;letter-spacing:0}
 h2.xh{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .8rem}h1 .xbar{margin-left:.8rem;vertical-align:middle}.xrow{display:flex;justify-content:flex-end;margin:.2rem 0 .5rem}
 
-nav .more{display:none}
-@media(max-width:859px){nav a.mo{display:none}nav .more{display:flex}}
 .sheet{position:fixed;inset:0;z-index:40;display:none}.sheet.open{display:block}
 .sheet .bd{position:absolute;inset:0;background:rgba(6,4,2,.72);backdrop-filter:blur(4px)}
 .sheet .pn{
