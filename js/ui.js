@@ -229,6 +229,20 @@ export const icoOf = k => NAV_ICO[k] || '<svg class="ico" viewBox="0 0 24 24"><c
 
 export function closeAll() { ['sh', 'gsm', 'qpk'].forEach(i => { const e = document.getElementById(i); if (e) e.classList.remove('open'); }); }
 
+/* Banner de atualização do Service Worker (Fase 4): aparece quando há um
+   worker novo em "waiting". Só recarrega quando o usuário toca no banner —
+   nunca automaticamente. O toque chama onReload(), que envia SKIP_WAITING
+   ao worker; o reload acontece no 'controllerchange' (js/main.js). */
+export function showUpdateBanner(onReload) {
+  if (document.getElementById('updbanner')) return;
+  const b = document.createElement('button');
+  b.id = 'updbanner';
+  b.type = 'button';
+  b.innerHTML = `<span>${T('New version available', 'Nova versão disponível')}</span><b>— ${T('Reload', 'Recarregar')}</b>`;
+  b.onclick = () => { b.remove(); onReload(); };
+  document.body.appendChild(b);
+}
+
 export function openPeek(id) {
   id = mid(id); const p = S.F.get(id); if (!p) return;
   const an = S.an?.fighters?.[id] || {}, rk = S.urk?.fighters?.[id], rm = getE('ALL').RM.get(id);
