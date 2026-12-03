@@ -3,6 +3,11 @@ import { $, M, S, T, av, esc, fmt, mid, name } from '../state.js';
 import { fetchJson } from '../data.js';
 import { isDivElig, massDelta, pc, sr } from '../models.js';
 
+/* Gancho da Fase 3: renderiza o Raio-X dentro de outro contêiner (#xr) sem
+   trocar a página inteira — usado pela aba Raio-X do Simulador. A função é
+   atribuída pelo IIFE abaixo; o binding é vivo (ESM). */
+export let xrayInto = null;
+
 /* ======== MÓDULO RAIO-X / LABORATÓRIO ESTATÍSTICO ======== */
 (function() {
   const BASE = 1500, X = {d:null, err:false, tab:'xray', a:'', b:'', div:'ALL', min:1, act:3, msig:400, rk:'elo', ds:'ko', ca:'Lightweight', cb:'Heavyweight'};
@@ -109,6 +114,9 @@ import { isDivElig, massDelta, pc, sr } from '../models.js';
     M(`<h1>${T('Statistics Lab', 'Laboratório Estatístico')}</h1><div id="xr"><p class="mu">${T('Loading analytics…', 'Carregando análises…')}</p></div>`);
     await ld(); draw();
   }
+  /* Fase 3: mesma renderização, mas dentro do #xr que já existe na página
+     (aba Raio-X do Simulador) — não chama M() nem troca de tela. */
+  xrayInto = async (a, b) => { if (a) X.a = mid(a); if (b) X.b = mid(b); await ld(); draw(); };
   window.XT = () => [['xray', T('X-Ray', 'Raio-X')]];
   window.XV = {xray: vXray};
 })();
