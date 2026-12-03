@@ -3,6 +3,7 @@ import { $, M, S, T, U, YR, av, esc, mid, styLabel } from '../state.js';
 import { ensureFighterDetail } from '../data.js';
 import { agg, f1, feat, getE, h2hHtml, inch, lab, lastName, league, massDelta, meth, pc, physDecay, pre, precDefRows, predLR, rates, roundsSimHtml, rt, sg, sigRows, sigShares, sr, tapeExtra, wearSimHtml, wearStats } from '../models.js';
 import { shareCard } from '../ui.js';
+import { xrayInto } from './xray.js';
 
 export function pick(q, s) {
   const id = q[s], p = S.F.get(id);
@@ -91,7 +92,7 @@ export function simOut(q) {
   <p class="mu sm">${T('90% interval for A', 'Intervalo de 90% para A')}: ${pc(lo)} – ${pc(hi)}. ${T('Effective Ratings', 'Notas Efetivas')}: ${el(ra)} ± ${sd(ra)} ${T('vs', 'vs')} ${el(rb)} ± ${sd(rb)}${md.pts ? ` (${T('Mass Prior', 'Prior de Massa')}: ${md.pts > 0 ? '+' : ''}${md.pts} pts)` : ''} (${q.m === 'peak' ? T('career peak', 'pico da carreira') : T('current form, adjusted for physiological age & inactivity', 'momento atual, ajustado por idade fisiológica e inatividade')}).</p></div>
   <h2>${T('Tale of the tape', 'Comparativo')}</h2><div class="card" style="padding:.8rem 1.1rem">${sr(T('Record', 'Cartel'), esc(A.record), esc(B.record))}${sr(T('Competition Weight', 'Peso de Competição'), `${md.wA} lbs (${(md.wA * 0.453592).toFixed(1)} kg)`, `${md.wB} lbs (${(md.wB * 0.453592).toFixed(1)} kg)`, md.wA, md.wB)}${sr(T('Height', 'Altura'), esc(A.Height || '-'), esc(B.Height || '-'))}${sr(T('Reach', 'Envergadura'), esc(A.Reach || '-'), esc(B.Reach || '-'))}${sr(T('Stance', 'Base'), esc(A.STANCE || '-'), esc(B.STANCE || '-'))}${sr(T('Age', 'Idade'), age(A.DOB), age(B.DOB))}${tapeExtra(A, B)}${sr(T('Main division', 'Divisão principal'), esc(da), esc(db))}${sr(T('Fights used', 'Lutas usadas'), oa.n, ob.n)}</div>`;
   S.simLast = {A, B, p, lo, hi, m: q.m};
-  h += `<div class="acts" style="margin-top:.6rem"><button id="shr">${T('Share card', 'Cartão para compartilhar')}</button><a class="btn" href="#/xray/${q.a}/${q.b}">${T('Open in X-Ray', 'Abrir no Raio-X')}</a></div>`;
+  h += `<div class="acts" style="margin-top:.6rem"><button id="shr">${T('Share card', 'Cartão para compartilhar')}</button><a class="btn" href="#/lab/sim/${q.a}/${q.b}/xray">${T('Open in X-Ray', 'Abrir no Raio-X')}</a></div>`;
   h += models(q, p); h += h2hHtml(q);
   if (!xa || !xb) return h + `<p class="empty">${T('Not enough fight stats in the database.', 'Sem estatísticas de luta suficientes na base.')}</p>`;
   const gta = anA.gt != null ? anA.gt : ((oa.sg.Ground + 4 * oa.sub) + 6) / (oa.ct / 60 + 2), gtb = anB.gt != null ? anB.gt : ((ob.sg.Ground + 4 * ob.sub) + 6) / (ob.ct / 60 + 2);
@@ -172,14 +173,28 @@ export function mainDiv(id) {
   return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
 }
 
-export async function vSim(a, b) {
+/* Fase 3: o Raio-X vive dentro do Simulador como aba. Rotas:
+   #/lab/sim[/<a>[/<b>]] (simulação) e #/lab/sim[/<a>[/<b>]]/xray (Raio-X).
+   A rota antiga #/xray/<a>/<b> redireciona para cá (ver LEGACY_ROUTES). */
+export async function vSim(a, b, tab) {
+  if (a === 'xray') { tab = 'xray'; a = ''; }
+  if (b === 'xray') { tab = 'xray'; b = ''; }
+  tab = tab === 'xray' ? 'xray' : 'sim';
   const q = S.sim; if (a) q.a = mid(a); if (b) q.b = mid(b); if (!q.env) q.env = 'std'; if (!q.rds) q.rds = 3;
   if (!S.legacyFullLoad && (q.a || q.b)) {
     await Promise.all([q.a ? ensureFighterDetail(q.a) : null, q.b ? ensureFighterDetail(q.b) : null]);
-    if (location.hash.split('/')[1] !== 'sim') return;
+    const seg = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    if (seg[0] !== 'lab' || seg[1] !== 'sim') return;
+  }
+  const pair = `${q.a ? '/' + q.a : ''}${q.b ? '/' + q.b : ''}`;
+  const tabs = `<div class="seg" style="margin-bottom:.8rem"><a class="btn pk${tab === 'sim' ? ' on' : ''}" href="#/lab/sim${pair}">${T('Simulation', 'Simulação')}</a><a class="btn pk${tab === 'xray' ? ' on' : ''}" href="#/lab/sim${pair}/xray">${T('X-Ray', 'Raio-X')}</a></div>`;
+  if (tab === 'xray') {
+    M(`<h1>${T('Simulator', 'Simulador')}</h1>${tabs}<div id="xr"><p class="mu">${T('Loading analytics…', 'Carregando análises…')}</p></div>`);
+    if (xrayInto) await xrayInto(q.a, q.b);
+    return;
   }
   const divs = [...new Set(S.fg.map(f => f.div))].sort();
-  M(`<h1>${T('Simulator', 'Simulador')}</h1><div class="ctl"><label>${T('Mode', 'Modo')}<select id="sm"><option value="cur">${T('Current form (now)', 'Momento atual')}</option><option value="peak">${T('Career peak (all-time)', 'Pico da carreira (histórico)')}</option></select></label>
+  M(`<h1>${T('Simulator', 'Simulador')}</h1>${tabs}<div class="ctl"><label>${T('Mode', 'Modo')}<select id="sm"><option value="cur">${T('Current form (now)', 'Momento atual')}</option><option value="peak">${T('Career peak (all-time)', 'Pico da carreira (histórico)')}</option></select></label>
   <label>${T('Rating scope', 'Escopo da nota')}<select id="sd"><option value="ALL">${T('General (all fights)', 'Geral (todas as lutas)')}</option>${divs.map(d => `<option>${esc(d)}</option>`).join('')}</select></label>
   <label>${T('Scheduled Rounds', 'Duração / Rounds')}<select id="srds"><option value="3">${T('3 Rounds (15 min)', '3 Rounds (15 min)')}</option><option value="5">${T('5 Rounds (25 min — Title / Main)', '5 Rounds (25 min — Cinturão / Main)')}</option></select></label>
   <label>${T('Cage / Environment', 'Octógono / Ambiente')}<select id="se"><option value="std">${T('Standard 30ft Octagon', 'Octógono Padrão (30 pés)')}</option><option value="apex">${T('Apex 25ft Cage (-30% area)', 'Octógono Apex (25 pés, -30% área)')}</option><option value="alt">${T('High Altitude (>1,500m)', 'Altitude Elevada (>1.500m)')}</option></select></label></div>${pick(q, 'a')}<div class="acts" style="justify-content:center;margin:.2rem 0"><button id="swp" type="button">⇄ ${T('Swap A / B', 'Inverter A / B')}</button></div>${pick(q, 'b')}<div id="out"></div>`);
