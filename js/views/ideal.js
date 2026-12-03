@@ -266,8 +266,8 @@ export async function vIdeal() {
         </div>
         <div class="acts" style="margin-bottom:.9rem">
           <a class="btn" href="#/fighter/${h1.id}">👤 ${T('Open Profile', 'Abrir Ficha')}</a>
-          <a class="btn" href="#/sim/${h1.id}">⚔️ ${T('Simulate Fight', 'Simular Luta')}</a>
-          <a class="btn" href="#/studio/${h1.id}">🃏 ${T('View Card', 'Ver Card')}</a>
+          <a class="btn" href="#/lab/sim/${h1.id}">⚔️ ${T('Simulate Fight', 'Simular Luta')}</a>
+          <a class="btn" href="#/lab/cards/${h1.id}">🃏 ${T('View Card', 'Ver Card')}</a>
         </div>
         <div style="border-top:1px solid var(--ln);padding-top:.7rem">
           <b class="sm" style="text-transform:uppercase;letter-spacing:.06em;color:var(--mu)">${T('Top 5 Leaderboard — ', 'Top 5 Especialistas — ')}${curZ.z.short}</b>
