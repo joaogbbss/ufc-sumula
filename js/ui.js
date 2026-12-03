@@ -1,4 +1,4 @@
-/* js/ui.js — Fase 2 (ES Modules). Chrome da interface: sheets, busca global, peek, navegação "Mais" e componentes compartilhados entre telas. */
+/* js/ui.js — Fase 2 (ES Modules). Chrome da interface: sheets, busca global, peek e componentes compartilhados entre telas. (O menu "Mais" foi removido na Fase 3: a navegação agora é por pilares, em js/router.js.) */
 import { $, NRM, S, T, YR, av, esc, fmt, mid, saveMe, styLabel } from './state.js';
 import { NONSTD, RD_OPTS, STD, agg, divOf, ensureCards, getE, lastName, league, meth, pbest, pc, physDecay, probs, rdTot, rt, sg, sigRows, sigShares, sr, tapeExtra } from './models.js';
 import { XEXP } from './export.js';
@@ -229,12 +229,6 @@ export const icoOf = k => NAV_ICO[k] || '<svg class="ico" viewBox="0 0 24 24"><c
 
 export function closeAll() { ['sh', 'gsm', 'qpk'].forEach(i => { const e = document.getElementById(i); if (e) e.classList.remove('open'); }); }
 
-export function openSheet() {
-  const g = document.getElementById('shg'), k = (location.hash.split('/')[1] || 'events');
-  g.innerHTML = (S.nav ? S.nav.more : []).map(([x, l]) => `<a class="shc${x === k ? ' on' : ''}" href="#/${x}">${icoOf(x)}<span>${l}</span></a>`).join('');
-  document.getElementById('sh').classList.add('open');
-}
-
 export function openPeek(id) {
   id = mid(id); const p = S.F.get(id); if (!p) return;
   const an = S.an?.fighters?.[id] || {}, rk = S.urk?.fighters?.[id], rm = getE('ALL').RM.get(id);
@@ -261,8 +255,8 @@ export function openPeek(id) {
   </div>
   <div class="acts" style="margin-bottom:0;justify-content:stretch">
     <a class="btn pk on" style="flex:1" href="#/fighter/${id}" data-close="1">${T('Full Profile', 'Ficha Completa')}</a>
-    <a class="btn" style="flex:1" href="#/sim/${id}" data-close="1">${T('Simulate', 'Simular')}</a>
-    <a class="btn" href="#/studio/${id}" data-close="1">Card</a>
+    <a class="btn" style="flex:1" href="#/lab/sim/${id}" data-close="1">${T('Simulate', 'Simular')}</a>
+    <a class="btn" href="#/lab/cards/${id}" data-close="1">Card</a>
   </div>`;
   closeAll();
   document.getElementById('qpk').classList.add('open');
@@ -278,7 +272,7 @@ export function gsFind(q) {
 export function gsRender(q) {
   const r = gsFind(q), el = document.getElementById('gsr');
   if (!NRM(q).trim()) { el.innerHTML = `<p class="mu sm">${T('Type a fighter or event name. Shortcut: / or Ctrl+K.', 'Digite o nome de um lutador ou evento. Atalho: / ou Ctrl+K.')}</p>`; return; }
-  el.innerHTML = (r.f.length ? `<p class="mu sm" style="margin:.6rem 0 0">${T('Fighters', 'Lutadores')}</p>` + r.f.map(f => `<div class="card gsr">${av(f.id, f.name, 'sm')}<span class="nm">${esc(f.name)} ${rosterBadge(f.id, true)}<small>${esc(f.nick || '')} ${esc(f.record || '')}</small></span><span class="gsb"><a href="#/fighter/${f.id}">${T('Profile', 'Ficha')}</a><a href="#/sim/${f.id}">${T('Simulate', 'Simular')}</a><a href="#/studio" data-gcard="${f.id}">Card</a></span></div>`).join('') : '')
+  el.innerHTML = (r.f.length ? `<p class="mu sm" style="margin:.6rem 0 0">${T('Fighters', 'Lutadores')}</p>` + r.f.map(f => `<div class="card gsr">${av(f.id, f.name, 'sm')}<span class="nm">${esc(f.name)} ${rosterBadge(f.id, true)}<small>${esc(f.nick || '')} ${esc(f.record || '')}</small></span><span class="gsb"><a href="#/fighter/${f.id}">${T('Profile', 'Ficha')}</a><a href="#/lab/sim/${f.id}">${T('Simulate', 'Simular')}</a><a href="#/lab/cards" data-gcard="${f.id}">Card</a></span></div>`).join('') : '')
     + (r.e.length ? `<p class="mu sm" style="margin:.8rem 0 0">${T('Events', 'Eventos')}</p>` + r.e.map(e => `<a class="card gsr" href="${e.fut ? '#/events' : '#/event/' + e.id}"${e.fut ? ` data-gup="${esc(e.id)}"` : ''}><span>${e.fut ? '🗓️' : '📅'}</span><span class="nm">${esc(e.name)}<small>${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${e.fut ? T('upcoming', 'próximo') : T('past', 'passado')}</small></span></a>`).join('') : '')
     || `<p class="empty">${T('Nothing found.', 'Nada encontrado.')}</p>`;
 }
@@ -286,18 +280,16 @@ export function gsRender(q) {
 export function gsOpen() { closeAll(); const m = document.getElementById('gsm'); m.classList.add('open'); const i = document.getElementById('gsi'); i.placeholder = T('Search fighters and events…', 'Buscar lutadores e eventos…'); i.focus(); i.select(); gsRender(i.value); }
 
 export function uiInit(onRoute) {
-  document.body.insertAdjacentHTML('beforeend', `<div id="sh" class="sheet" role="dialog" aria-modal="true"><div class="bd" data-close="1"></div><div class="pn"><div class="grab"></div><div class="gr" id="shg"></div></div></div>
-   <div id="gsm" class="sheet gs" role="dialog" aria-modal="true"><div class="bd" data-close="1"></div><div class="pn"><input id="gsi" type="search" autocomplete="off" aria-label="search"><div id="gsr"></div></div></div>
+  document.body.insertAdjacentHTML('beforeend', `<div id="gsm" class="sheet gs" role="dialog" aria-modal="true"><div class="bd" data-close="1"></div><div class="pn"><input id="gsi" type="search" autocomplete="off" aria-label="search"><div id="gsr"></div></div></div>
    <div id="qpk" class="sheet" role="dialog" aria-modal="true"><div class="bd" data-close="1"></div><div class="pn"><div class="grab"></div><div id="qpk-body"></div></div></div>
    <button id="top2" class="totop" aria-label="Top" type="button">↑</button>`);
   document.addEventListener('click', e => {
     const pk = e.target.closest('[data-peek]');
     if (pk) { e.preventDefault(); e.stopPropagation(); openPeek(pk.dataset.peek); return; }
     if (e.target.closest('[data-close]')) return closeAll();
-    if (e.target.closest('#mo')) return openSheet();
     if (e.target.closest('#gs')) return gsOpen();
     if (e.target.closest('#shg a')) return closeAll();
-    const gc = e.target.closest('[data-gcard]'); if (gc) { if (window.XCARD) window.XCARD(gc.dataset.gcard); closeAll(); if (location.hash === '#/studio') onRoute(); return; }
+    const gc = e.target.closest('[data-gcard]'); if (gc) { if (window.XCARD) window.XCARD(gc.dataset.gcard); closeAll(); if (location.hash === '#/lab/cards' || location.hash === '#/studio') onRoute(); return; }
     const gu = e.target.closest('[data-gup]'); if (gu) { S.upOpen = S.upOpen || {}; S.upOpen[gu.dataset.gup] = true; closeAll(); const d0 = document.querySelector(`details[data-ev="${gu.dataset.gup}"]`); if (d0) { d0.open = true; if (d0.scrollIntoView) d0.scrollIntoView({behavior: 'smooth', block: 'start'}); e.preventDefault(); } else setTimeout(() => { const d = document.querySelector(`details[data-ev="${gu.dataset.gup}"]`); if (d && d.scrollIntoView) d.scrollIntoView({block: 'start'}); }, 400); return; }
     if (e.target.closest('#gsr a')) closeAll();
   });
