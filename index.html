@@ -393,11 +393,14 @@ const LB = {
 const lb = k => LB[k][S.pt ? 1 : 0];
 const YR = 31557600000, U = 400 / Math.LN10;
 
-async function fetchJson(n) {
+/* Timeout por tamanho: arquivos grandes (>5 MB) precisam de mais tempo
+   no celular. 'fights' (legado, 21 MB) tem 45 s; o índice (3,8 MB) 30 s. */
+const FETCH_TIMEOUT = {fights: 45000, fights_index: 30000, fighters: 20000, analytics: 20000};
+async function fetchPath(url, timeoutMs) {
   const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), 12000);
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch('data/' + n + '.json', {cache: 'no-cache', signal: ctrl.signal});
+    const r = await fetch(url, {cache: 'no-cache', signal: ctrl.signal});
     clearTimeout(id);
     return r.ok ? await r.json() : null;
   } catch {
@@ -405,12 +408,95 @@ async function fetchJson(n) {
     return null;
   }
 }
+async function fetchJson(n, timeoutMs) {
+  return fetchPath('data/' + n + '.json', timeoutMs || FETCH_TIMEOUT[n] || 12000);
+}
+/* ---------- Carregamento progressivo (Fase 1) ---------- */
+const BOOT_STEPS = [
+  ['events', 'eventos', 'events'], ['fights_index', 'lutas', 'fights'],
+  ['fighters', 'lutadores', 'fighters'], ['overrides', 'correções', 'overrides'],
+  ['meta', 'metadados', 'metadata'], ['upcoming', 'próximos eventos', 'upcoming events'],
+  ['photos', 'fotos', 'photos'], ['roster', 'plantel', 'roster'],
+  ['decisions', 'decisões', 'decisions'], ['ufc_rankings', 'rankings oficiais', 'official rankings'],
+  ['analytics', 'análises', 'analytics'], ['model_features', 'modelo de estatísticas', 'stats model'],
+  ['lab_aggregates', 'agregados do Lab', 'Lab aggregates']
+];
+function setProgress(done, total, label, failed) {
+  const el = document.getElementById('m'); if (!el) return;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  el.innerHTML = `<p class="mu" style="padding:2rem 0 .5rem">${T('Loading UFC database…', 'Carregando base de dados do UFC…')}</p>`
+    + `<div style="height:8px;background:var(--s2);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:var(--gd)"></i></div>`
+    + `<p class="mu sm" style="margin-top:.5rem">${esc(label)} — ${done}/${total} (${pct}%)${failed && failed.length ? ' · ' + T('failed: ', 'falhou: ') + failed.map(esc).join(', ') : ''}</p>`;
+}
+/* ---------- Chunks sob demanda (Fase 1) ----------
+   Um chunk = um ano de lutas completas (totals/sig/rounds). Só é baixado
+   quando uma tela individual precisa dele (luta expandida, ficha,
+   simulador). Funções globais (league/pre/wearIdx/Lab) NUNCA chamam
+   isto: elas usam os pré-agregados do boot (S.league, S.modelFeatures,
+   S.labAgg). O detalhe é mesclado nas entradas do índice, só em memória. */
+async function fetchChunk(year) {
+  if (!S._chunks) S._chunks = new Map();
+  if (S._chunks.has(year)) return S._chunks.get(year);
+  const p = (async () => {
+    const c = await fetchPath('data/fights_chunks/' + year + '.json', 30000);
+    if (c && c.fights) for (const f of c.fights) {
+      const cur = S._fgById && S._fgById.get(f.id);
+      if (cur) { cur.totals = f.totals; cur.sig = f.sig; cur.rounds = f.rounds; cur._detail = true; }
+    }
+    return c;
+  })();
+  S._chunks.set(year, p);
+  return p;
+}
+async function ensureFightDetail(fid) {
+  const f = S._fgById ? S._fgById.get(fid) : S.fg.find(x => x.id === fid);
+  if (!f || f.totals || f._detail || S.legacyFullLoad) return f || null;
+  await fetchChunk(String(f.date || '').slice(0, 4));
+  return f;
+}
+async function ensureFighterDetail(id) {
+  if (S.legacyFullLoad) return;
+  const years = [...new Set(S.fg.filter(f => mid(f.a.id) === id || mid(f.b.id) === id).map(f => String(f.date || '').slice(0, 4)).filter(Boolean))];
+  await Promise.all(years.map(y => fetchChunk(y)));
+}
+/* Ponte para os módulos clássicos (extras.js / sherdog.js). */
+window.ensureFightDetail = ensureFightDetail;
+window.ensureFighterDetail = ensureFighterDetail;
+/* Acesso aos pré-agregados do boot (model_features.json).
+   ft = [sl_a, al_a, td_a, sl_b, al_b, td_b, head_before_a, head_before_b, pr] */
+const featOf = f => S.modelFeatures && S.modelFeatures.features ? S.modelFeatures.features[f.id] : null;
+const hasStats = f => { const ft = featOf(f); return ft ? (ft[0] || ft[3] || ft[2] || ft[5]) : !!(f.totals); };
+const sigLanded = (f, side) => { const ft = featOf(f); if (ft) return ft[side === 'a' ? 0 : 3]; const t = f.totals && f.totals[side]; return t ? num(t['Sig. str.']) : 0; };
 
 async function init() {
   // Lutador Ideal depende de analytics.json: carregar junto com o resto,
   // em paralelo, ANTES de route() — antes era buscado em segundo plano
   // (.then sem await) e a aba podia renderizar com S.an ainda vazio.
-  const [ev, fg, fi, ov, meta, up, ph, ros, dd, urk, an] = await Promise.all(['events', 'fights', 'fighters', 'overrides', 'meta', 'upcoming', 'photos', 'roster', 'decisions', 'ufc_rankings', 'analytics'].map(fetchJson));
+  // Carregamento progressivo: cada arquivo atualiza a barra, em vez da
+  // mensagem estática "Carregando base de dados do UFC…".
+  const res = {}, failed = [];
+  let doneN = 0;
+  setProgress(0, BOOT_STEPS.length, T('Starting…', 'Iniciando…'), failed);
+  await Promise.all(BOOT_STEPS.map(async ([key, pt, en]) => {
+    const v = await fetchJson(key);
+    res[key] = v; doneN++;
+    const label = S.pt ? pt : en;
+    if (v == null) failed.push(label);
+    setProgress(doneN, BOOT_STEPS.length, (S.pt ? 'Carregando ' : 'Loading ') + label + '…', failed);
+  }));
+  // Índice enxuto (Fase 1) ou fallback para o fights.json completo.
+  let fg = null;
+  if (res.fights_index && res.fights_index.fights) {
+    S.league = res.fights_index.league || null; S.legacyFullLoad = false;
+    fg = res.fights_index.fights;
+  } else {
+    setProgress(doneN, BOOT_STEPS.length, T('Loading full fights file (fallback)…', 'Carregando arquivo completo de lutas (fallback)…'), failed);
+    fg = await fetchJson('fights');
+    S.legacyFullLoad = true; S.league = null;
+  }
+  S.modelFeatures = res.model_features || null;
+  S.labAgg = res.lab_aggregates || null;
+  const ev = res.events, fi = res.fighters, ov = res.overrides, meta = res.meta, up = res.upcoming, ph = res.photos, ros = res.roster, dd = res.decisions, urk = res.ufc_rankings, an = res.analytics;
     S.pu = (ph && ph.photos) || null; S.rej = ph && ph.rej ? new Set(ph.rej) : null;   // fotos verificadas pelo photos.py
     S.ros = ros || null;
     S.dd = dd || null; S.urk = urk || null; S.an = an || null;
@@ -434,6 +520,7 @@ async function init() {
     }
   }
   S.fg = (fg || []).filter(f => !S.ov.exclude.includes(f.id)).map(f => ({...f, div: S.ov.div[f.id] || f.div}));
+  S._fgById = new Map(S.fg.map(f => [f.id, f]));
   $('#lg').onclick = () => {
     S.pt = !S.pt;
     try { localStorage.sumulaLang = S.pt ? 'pt' : 'en'; } catch {}
@@ -775,6 +862,9 @@ function agg(id, mode) {
 
 function league() {
   if (S.lg) return S.lg;
+  // Pré-agregado no build_web_data.py (fights_index.json -> S.league).
+  // Evita varrer todas as lutas — e baixar chunks — no simulador/Lab.
+  if (S.league) return S.lg = S.league;
   const o = {min:0, sl:0, sa:0, tdl:0, tda:0, sub:0, kd:0, ct:0, W:{KO:0,SUB:0,DEC:0,OTH:0}, w:0};
   for (const f of S.fg) {
     if (f.res === 'draw' || f.res === 'nc') continue;
@@ -871,7 +961,11 @@ function pre() {
     A.elo += 28 * (s - e); B.elo -= 28 * (s - e);
     for (const [X, sd, od, r] of [[A, 'a', 'b', s], [B, 'b', 'a', 1 - s]]) {
       X.n++; X.last = t; X.rec.push(r); X.div = f.div;
-      if (f.totals && m) {
+      const ft = featOf(f);
+      if (ft && hasStats(f) && m) {
+        // ft = [sl_a, al_a, td_a, sl_b, al_b, td_b, ...] (model_features.json)
+        X.min += m; X.sl += ft[sd === 'a' ? 0 : 3]; X.al += ft[sd === 'a' ? 1 : 4]; X.td += ft[sd === 'a' ? 2 : 5];
+      } else if (f.totals && m) {
         X.min += m; X.sl += num(f.totals[sd]['Sig. str.']); X.al += num(f.totals[od]['Sig. str.']); X.td += num(f.totals[sd].Td);
       }
     }
@@ -1348,7 +1442,7 @@ function refsPanel() {
     if (!f.ref || f.res === 'nc') continue;
     const k = cls(f.method); let r = R.get(f.ref); if (!r) R.set(f.ref, r = {n: 0, KO: 0, SUB: 0, DEC: 0, OTH: 0, ab: 0, abn: 0});
     r.n++; r[k]++;
-    if (k === 'KO' && (f.res === 'a' || f.res === 'b') && f.totals && f.totals[f.res]) { const v = num(f.totals[f.res]['Sig. str.']); r.ab += v; r.abn++; ab += v; abn++; }
+    if (k === 'KO' && (f.res === 'a' || f.res === 'b') && hasStats(f)) { const v = sigLanded(f, f.res); r.ab += v; r.abn++; ab += v; abn++; }
   }
   const lg = abn ? ab / abn : 0, all = [...R].filter(([, r]) => r.n >= 40).sort((a, b) => b[1].n - a[1].n), rows = all.slice(0, 25);
   XEXP.reg('lab:refs', () => ({kind: 'table', title: T('Central referee profile', 'Perfil dos árbitros centrais'), file: 'perfil-arbitros', sub: T(`League average: ${lg.toFixed(0)} significant strikes before a KO/TKO stoppage`, `Média da liga: ${lg.toFixed(0)} golpes significativos antes da parada por KO/TKO`),
@@ -1502,7 +1596,7 @@ function apexStats() {
   for (const f of S.fg) {
     if (f.res === 'nc') continue; const e = evs.get(f.ev), g = isApex(e) ? G.ap : isCrowd(e) ? G.cr : null; if (!g) continue;
     g.n++; if (cls(f.method) === 'KO') g.ko++; if (/decision/i.test(f.method || '')) { g.dec++; if (/split|majority/i.test(f.method || '')) g.spl++; }
-    const m = mins(f); if (f.totals && f.totals.a && f.totals.b && m > 0) g.pace.push((num(f.totals.a['Sig. str.']) + num(f.totals.b['Sig. str.'])) / m);
+    const m = mins(f); if (hasStats(f) && m > 0) g.pace.push((sigLanded(f, 'a') + sigLanded(f, 'b')) / m);
   }
   const a = G.ap, c = G.cr, tp = (x1, n1, x2, n2) => { const p1 = x1 / (n1 || 1), p2 = x2 / (n2 || 1), pp = (x1 + x2) / ((n1 + n2) || 1), se = Math.sqrt(pp * (1 - pp) * (1 / (n1 || 1) + 1 / (n2 || 1))); return se ? (p1 - p2) / se : 0; };
   const mean = v => v.reduce((x, y) => x + y, 0) / (v.length || 1), vr = v => { const m = mean(v); return v.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(v.length - 1, 1); };
@@ -1538,7 +1632,7 @@ function homePanel() {
     if (f.res === 'nc') continue;
     const g = ALT_RE.test(loc.get(f.ev) || '') ? hi : lo; g.n++;
     const k = cls(f.method), r = parseInt(f.round) || 0; if ((k === 'KO' || k === 'SUB') && r >= 3) g.late++;
-    const t = f.rounds && f.rounds.totals; if (t && t.length >= 3) { const L = i => num((t[i].a || {})['Sig. str.']) + num((t[i].b || {})['Sig. str.']); if (L(0) > 0) g.pr.push(L(2) / L(0)); }
+    const ft = featOf(f); if (ft && ft[8] != null) g.pr.push(ft[8]); else { const t = f.rounds && f.rounds.totals; if (t && t.length >= 3) { const L = i => num((t[i].a || {})['Sig. str.']) + num((t[i].b || {})['Sig. str.']); if (L(0) > 0) g.pr.push(L(2) / L(0)); } }
   }
   const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1), vr = a => { const m = mean(a); return a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(a.length - 1, 1); };
   const pl = (hi.late / (hi.n || 1)), pb = (lo.late / (lo.n || 1)), pp = (hi.late + lo.late) / ((hi.n + lo.n) || 1), zl = hi.n && lo.n ? (pl - pb) / Math.sqrt(pp * (1 - pp) * (1 / hi.n + 1 / lo.n) || 1) : 0;
@@ -1641,6 +1735,18 @@ function wearSimHtml(ia, ib) {
 }
 function wearIdx() {
   if (S._wr && S._wr.n === S.fg.length) return S._wr.m;
+  // Pré-computado no build_web_data.py: head_before_a/b por luta
+  // (model_features.json, ft[6]/ft[7]). Nada do futuro entra, e nenhum
+  // chunk é baixado: o acumulado já vem pronto por luta.
+  if (S.modelFeatures && S.modelFeatures.features) {
+    const m = new Map(), F = S.modelFeatures.features;
+    for (const f of S.fg) {
+      const ft = F[f.id];
+      m.set(f.id + '|' + mid(f.a.id), ft ? ft[6] : 0);
+      m.set(f.id + '|' + mid(f.b.id), ft ? ft[7] : 0);
+    }
+    S._wr = {n: S.fg.length, m}; return m;
+  }
   const fs = [...S.fg].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (b.ord || 0) - (a.ord || 0)), cum = new Map(), m = new Map();
   for (const f of fs) {
     const ia = mid(f.a.id), ib = mid(f.b.id);
@@ -1953,21 +2059,25 @@ function fightRow(f) {
   <div class="fi"><span>${out}</span>${f.round ? `<span>R${esc(f.round)} ${esc(f.time)}</span>` : ''}<span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}${fightMktTag(f)}${f.ref ? `<span>Ref: <a href="#/lab" data-ref="${esc(f.ref)}" onclick="refGo(this)" style="text-decoration:underline">${esc(f.ref)}</a></span>` : ''}${window.XB ? window.XB(f) : ''}<button data-f="${f.id}">${T('Stats', 'Estatísticas')}</button></div><div class="st"></div></article>`;
 }
 
-function vEvent(id, fid) {
+async function vEvent(id, fid) {
   const e = S.ev.find(x => x.id === id);
   if (!e) return M(empty());
   const fs = S.fg.filter(f => f.ev === id).sort((a, b) => a.ord - b.ord);
   M(`<a class="mu" href="#/events">${T('All events', 'Todos os eventos')}</a><h1>${esc(e.name)}</h1><p class="mu" style="margin-top:-.6rem">${fmt(e.date)}, ${esc(e.location)}</p>${fs.map(fightRow).join('') || empty()}`);
-  $('#m').onclick = ev => {
+  $('#m').onclick = async ev => {
     const b = ev.target.closest('button[data-f]');
     if (!b) return;
     const a = b.closest('.fight'), f = fs.find(x => x.id === b.dataset.f), st = a.querySelector('.st');
-    if (!st.innerHTML) st.innerHTML = statRows(f);
+    if (!st.innerHTML) {
+      st.innerHTML = `<p class="mu">${T('Loading fight stats…', 'Carregando estatísticas da luta…')}</p>`;
+      await ensureFightDetail(f.id);
+      st.innerHTML = statRows(f);
+    }
     a.classList.toggle('open');
   };
   if (fid) {
     const a = document.getElementById('f' + fid), f = fs.find(x => x.id === fid);
-    if (a && f) { a.querySelector('.st').innerHTML = statRows(f); a.classList.add('open', 'hl'); a.scrollIntoView({block:'center'}); }
+    if (a && f) { await ensureFightDetail(f.id); a.querySelector('.st').innerHTML = statRows(f); a.classList.add('open', 'hl'); a.scrollIntoView({block:'center'}); }
   }
 }
 
@@ -2158,9 +2268,17 @@ function photo(id, file) {
   r.readAsDataURL(file);
 }
 
-function vFighter(id) {
+async function vFighter(id) {
   id = mid(id); const p = S.F.get(id);
   if (!p) return M(empty());
+  // Detalhe sob demanda: carrega só os chunks dos anos em que este
+  // lutador lutou, para agg()/roundsProfile()/wearStats()/analysis()
+  // verem totals/sig/rounds sem baixar os 34 anos.
+  if (!S.legacyFullLoad) {
+    M(`<p class="mu" style="padding:2rem 0">${T('Loading fighter stats…', 'Carregando estatísticas do lutador…')}</p>`);
+    await ensureFighterDetail(id);
+    if (location.hash !== '#/fighter/' + id) return;
+  }
   const fs = S.fg.filter(f => mid(f.a.id) === id || mid(f.b.id) === id).sort((a, b) => b.date < a.date ? -1 : 1);
   const own = [...new Set(fs.map(f => f.div))], opts = ['ALL', ...own];
   const d = S.ps.id === id && opts.includes(S.ps.d) ? S.ps.d : (S.div !== 'ALL' && own.includes(S.div) ? S.div : 'ALL');
@@ -2424,8 +2542,12 @@ function mainDiv(id) {
   return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
 }
 
-function vSim(a, b) {
+async function vSim(a, b) {
   const q = S.sim; if (a) q.a = mid(a); if (b) q.b = mid(b); if (!q.env) q.env = 'std'; if (!q.rds) q.rds = 3;
+  if (!S.legacyFullLoad && (q.a || q.b)) {
+    await Promise.all([q.a ? ensureFighterDetail(q.a) : null, q.b ? ensureFighterDetail(q.b) : null]);
+    if (location.hash.split('/')[1] !== 'sim') return;
+  }
   const divs = [...new Set(S.fg.map(f => f.div))].sort();
   M(`<h1>${T('Simulator', 'Simulador')}</h1><div class="ctl"><label>${T('Mode', 'Modo')}<select id="sm"><option value="cur">${T('Current form (now)', 'Momento atual')}</option><option value="peak">${T('Career peak (all-time)', 'Pico da carreira (histórico)')}</option></select></label>
   <label>${T('Rating scope', 'Escopo da nota')}<select id="sd"><option value="ALL">${T('General (all fights)', 'Geral (todas as lutas)')}</option>${divs.map(d => `<option>${esc(d)}</option>`).join('')}</select></label>
