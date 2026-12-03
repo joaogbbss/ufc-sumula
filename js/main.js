@@ -1,12 +1,37 @@
 /* js/main.js — Fase 2 (ES Modules). Boot do app: carrega os legados, roda init() e dispara a primeira rota. */
 import { $, S, T, mid } from './state.js';
 import { BOOT_STEPS, fetchJson, setProgress } from './data.js';
-import { uiInit } from './ui.js';
+import { showUpdateBanner, uiInit } from './ui.js';
 import { route } from './router.js';
 
 import './views/xray.js';
 import './views/studio.js';
 import { initGames } from './views/games.js';
+
+/* Atualização do Service Worker (Fase 4): o worker novo fica em "waiting"
+   até o usuário tocar no banner "Nova versão disponível — Recarregar".
+   O toque envia SKIP_WAITING; quando o worker assume (controllerchange),
+   a página recarrega — uma única vez. Sem toque, nada recarrega. */
+export function watchServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const prompt = w => showUpdateBanner(() => w.postMessage({ type: 'SKIP_WAITING' }));
+    if (reg.waiting) prompt(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) prompt(nw);
+      });
+    });
+  }).catch(() => {});
+}
 
 export async function init() {
   // Lutador Ideal depende de analytics.json: carregar junto com o resto,
@@ -88,7 +113,7 @@ export async function init() {
   };
   uiInit(route);
   if (window.XLOAD) await window.XLOAD();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  watchServiceWorker();
   addEventListener('hashchange', route);
   route();
 }
