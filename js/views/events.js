@@ -1,0 +1,121 @@
+/* js/views/events.js — Fase 2 (ES Modules). Telas Eventos e Evento. */
+import { $, M, S, T, av, empty, esc, fmt, lb, mid, name, num, saveMe } from '../state.js';
+import { ensureFightDetail } from '../data.js';
+import { pbest, pc, probs } from '../models.js';
+import { drawUp, scoreCtl, upRound, upxToggle } from '../ui.js';
+
+export const fmtOdd = o => o == null ? '' : (o > 0 ? '+' + o : String(o));
+
+export function fightMktTag(f) {
+  const m = S.mkt?.fights?.[f.id]; if (!m) return '';
+  const [oa, ob, pa, rka, rkb] = m, rk = (rka != null || rkb != null) ? `<span>Rk: ${rka != null ? (rka === 0 ? 'C' : '#' + rka) : 'NR'} vs ${rkb != null ? (rkb === 0 ? 'C' : '#' + rkb) : 'NR'}</span>` : '';
+  return `<span>Odds: <b>${fmtOdd(oa)}</b> / <b>${fmtOdd(ob)}</b> (${Math.round(pa * 100)}%)</span>${rk}`;
+}
+
+/* Cliques do bloco de próximos eventos: expandir Raio-X, pontuar rounds e palpites. */
+export function wireUpClicks() {
+  $('#m').onclick = e => {
+    const ux = e.target.closest('[data-upx]'), rd = e.target.closest('[data-rd]');
+    if (ux) return upxToggle(ux.dataset.upx);
+    if (rd) return upRound(rd.dataset.rd);
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    const [ev, ia, ib, sd] = b.dataset.pick.split(':'), k = `${ev}:${ia}:${ib}`;
+    const E = S.up.find(x => x.id === ev), L = S.me.log[k] || (S.me.log[k] = {date:E?.date, a:ia, b:ib});
+    L.pick = L.pick === sd ? null : sd;
+    saveMe(); drawUp();
+  };
+}
+
+export function vEvents() {
+  M(`<h1>${T('Events', 'Eventos')}</h1>${S.up.length ? `<div id="up"><p class="mu">${T('Computing predictions…', 'Calculando previsões…')}</p></div><h2>${T('Past events', 'Eventos passados')}</h2>` : ''}<input id="q" type="search" placeholder="${T('Search event, city or year', 'Buscar evento, cidade ou ano')}" aria-label="search"><div id="l" style="margin-top:1rem"></div>`);
+  const draw = () => {
+    const q = $('#q').value.toLowerCase();
+    const r = S.ev.filter(e => (e.name + ' ' + e.location + ' ' + e.date).toLowerCase().includes(q));
+    $('#l').innerHTML = r.length ? r.map(e => {
+      const d = new Date(e.date + 'T00:00');
+      return `<a class="card ev" href="#/event/${e.id}"><b class="day">${d.getDate()}</b><span class="en">${esc(e.name)}</span><span class="mu sm">${d.toLocaleDateString(S.pt ? 'pt-BR' : 'en-US', {month:'short', year:'numeric'})}, ${esc(e.location)}</span></a>`;
+    }).join('') : empty();
+  };
+  $('#q').oninput = draw; draw();
+  if (S.up.length) {
+    setTimeout(drawUp, 30);
+    wireUpClicks();
+  }
+}
+
+/* Fase 3 — Pilar Central: Previsões. Só o bloco de próximos eventos, com as
+   probabilidades dos modelos e os palpites (o mesmo #up da tela de Eventos). */
+export function vPrevisoes() {
+  M(`<h1>${T('Predictions', 'Previsões')}</h1>${S.up.length ? `<p class="mu sm">${T('Model probabilities for every upcoming fight — pick a winner and score the rounds live.', 'Probabilidades dos modelos para cada luta futura — escolha um vencedor e pontue os rounds ao vivo.')}</p><div id="up"><p class="mu">${T('Computing predictions…', 'Calculando previsões…')}</p></div>` : `<p class="empty">${T('No upcoming events yet.', 'Ainda não há eventos futuros.')}</p>`}`);
+  if (S.up.length) {
+    setTimeout(drawUp, 30);
+    wireUpClicks();
+  }
+}
+
+/* Fase 3 — Pilar Central: Probabilidade ao vivo. O próximo evento, luta a
+   luta, com a probabilidade dos modelos e o scorecard round a round. */
+export function vAoVivo() {
+  const e = S.up[0];
+  if (!e) return M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="empty">${T('No upcoming events yet.', 'Ainda não há eventos futuros.')}</p>`);
+  const rows = e.fights.map((f, i) => {
+    const ia = mid(f.a.id), ib = mid(f.b.id), k = `${e.id}:${ia}:${ib}`, pr = probs(ia, ib), pb = pr ? pbest(pr) : 0;
+    return `<div class="card fight"><div class="fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
+    ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : `<p class="mu sm">${T('no rating yet', 'sem nota ainda')}</p>`}
+    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}</div>${scoreCtl(e, f, i, ia, ib, k)}</div>`;
+  }).join('');
+  M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="mu sm">${esc(e.name)} · ${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${T('score each round as the fight happens; the card is saved on this device', 'pontue cada round enquanto a luta acontece; o placar fica salvo neste aparelho')}</p>${rows}<div class="acts"><a class="btn" href="#/central/eventos">${T('Full upcoming card', 'Card completo dos próximos eventos')}</a></div>`);
+  $('#m').onclick = ev => {
+    const rd = ev.target.closest('[data-rd]');
+    if (rd) { upRound(rd.dataset.rd); vAoVivo(); }
+  };
+}
+
+export function statRows(f) {
+  if (!f.totals && !f.sig) return `<p class="mu">${T('No detailed stats for this fight.', 'Sem estatísticas detalhadas para esta luta.')}</p>`;
+  const tone = s => f.res === 'draw' || f.res === 'nc' ? 'var(--mu)' : f.res === s ? 'var(--win)' : 'var(--loss)';
+  const row = (l, a, b) => {
+    const x = num(a), y = num(b), t = x + y || 1;
+    return `<div class="sr"><span>${esc(a)}</span><span class="lb">${l}</span><span>${esc(b)}</span><div class="bar"><i style="--w:${x / t * 100}%;--c:${tone('a')}"></i><i style="--w:${y / t * 100}%;--c:${tone('b')}"></i></div></div>`;
+  };
+  let h = '';
+  for (const [src, keys] of [[f.totals, ['KD', 'Sig. str.', 'Total str.', 'Td', 'Sub. att', 'Rev.', 'Ctrl']], [f.sig, ['Head', 'Body', 'Leg', 'Distance', 'Clinch', 'Ground']]]) {
+    if (src) for (const k of keys) if (src.a?.[k] !== undefined) h += row(lb(k), src.a[k], src.b[k]);
+  }
+  const rt = f.rounds?.totals || [];
+  if (rt.length) h += `<h2>${T('Significant strikes by round', 'Golpes significativos por round')}</h2>` + rt.map((r, i) => row('Round ' + (i + 1), r.a?.['Sig. str.'] ?? '-', r.b?.['Sig. str.'] ?? '-')).join('');
+  return (window.XS ? window.XS(f) : '') + h + (f.detail ? `<p class="mu sm">${esc(f.detail)}</p>` : '');
+}
+
+export function refGo(a) { S.refSel = a.dataset.ref; }
+
+export function fightRow(f) {
+  const w = s => f.res === 'draw' || f.res === 'nc' ? '' : (f.res === s ? 'w' : 'l');
+  const side = s => `<a class="fa ${w(s)}" href="#/fighter/${mid(f[s].id)}">${s === 'a' ? av(mid(f[s].id), name(f[s]), 'sm') + ' ' : ''}${esc(name(f[s]))}${s === 'b' ? ' ' + av(mid(f[s].id), name(f[s]), 'sm') : ''}</a>`;
+  const out = f.res === 'draw' ? T('Draw', 'Empate') : f.res === 'nc' ? T('No contest', 'Sem resultado') : esc(f.method);
+  return `<article class="card fight" id="f${f.id}"><div class="fx">${side('a')}<span class="ring"><span>VS</span></span>${side('b')}</div>
+  <div class="fi"><span>${out}</span>${f.round ? `<span>R${esc(f.round)} ${esc(f.time)}</span>` : ''}<span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}${fightMktTag(f)}${f.ref ? `<span>Ref: <a href="#/lab" data-ref="${esc(f.ref)}" onclick="refGo(this)" style="text-decoration:underline">${esc(f.ref)}</a></span>` : ''}${window.XB ? window.XB(f) : ''}<button data-f="${f.id}">${T('Stats', 'Estatísticas')}</button></div><div class="st"></div></article>`;
+}
+
+export async function vEvent(id, fid) {
+  const e = S.ev.find(x => x.id === id);
+  if (!e) return M(empty());
+  const fs = S.fg.filter(f => f.ev === id).sort((a, b) => a.ord - b.ord);
+  M(`<a class="mu" href="#/events">${T('All events', 'Todos os eventos')}</a><h1>${esc(e.name)}</h1><p class="mu" style="margin-top:-.6rem">${fmt(e.date)}, ${esc(e.location)}</p>${fs.map(fightRow).join('') || empty()}`);
+  $('#m').onclick = async ev => {
+    const b = ev.target.closest('button[data-f]');
+    if (!b) return;
+    const a = b.closest('.fight'), f = fs.find(x => x.id === b.dataset.f), st = a.querySelector('.st');
+    if (!st.innerHTML) {
+      st.innerHTML = `<p class="mu">${T('Loading fight stats…', 'Carregando estatísticas da luta…')}</p>`;
+      await ensureFightDetail(f.id);
+      st.innerHTML = statRows(f);
+    }
+    a.classList.toggle('open');
+  };
+  if (fid) {
+    const a = document.getElementById('f' + fid), f = fs.find(x => x.id === fid);
+    if (a && f) { await ensureFightDetail(f.id); a.querySelector('.st').innerHTML = statRows(f); a.classList.add('open', 'hl'); a.scrollIntoView({block:'center'}); }
+  }
+}

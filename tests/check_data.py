@@ -4,6 +4,7 @@
 Runs in CI before committing data updates so corrupted or inconsistent
 scrapes/analytics never reach production.
 """
+import hashlib
 import json
 import re
 import subprocess
@@ -123,6 +124,71 @@ def main():
             errors.append(f"Divisão ativa sem campeão identificado: {dv}")
         elif TOURN_RE.search(ch[dv][2]):
             errors.append(f"Campeão atual inválido (TUF/torneio) em {dv}: {ch[dv]}")
+
+    # ---- Fase 1: arquivos web particionados (build_web_data.py) ----
+    # Se o build não rodou, falha com mensagem clara em vez de deixar o
+    # app sem índice/chunks no ar.
+    idx = load("fights_index.json")
+    mf = load("model_features.json")
+    lab = load("lab_aggregates.json")
+    manifest = load("web_manifest.json")
+    if idx.get("v") != 1 or idx.get("n_fights") != len(fights):
+        errors.append("data/fights_index.json com versão ou contagem divergente de fights.json")
+    if [x["id"] for x in idx.get("fights", [])] != [x["id"] for x in fights]:
+        errors.append("data/fights_index.json com ids fora de ordem ou divergentes de fights.json")
+    if any(any(k in x for k in ("totals", "sig", "rounds")) for x in idx.get("fights", [])):
+        errors.append("data/fights_index.json contém campo pesado (totals/sig/rounds)")
+    if len(json.dumps(idx.get("fights", []), separators=(",", ":"))) > len(json.dumps(fights, separators=(",", ":"))) // 3:
+        errors.append("data/fights_index.json não está enxuto o suficiente (esperado < 1/3 de fights.json)")
+    if mf.get("v") != 1 or mf.get("n_fights") != len(fights):
+        errors.append("data/model_features.json com versão ou contagem divergente de fights.json")
+    feats = mf.get("features", {})
+    if set(feats) != {f["id"] for f in fights}:
+        errors.append("data/model_features.json sem feature para todas as lutas")
+    elif any(not isinstance(v, list) or len(v) != 9 for v in feats.values()):
+        errors.append("data/model_features.json com feature fora do formato [sl_a,al_a,td_a,sl_b,al_b,td_b,hb_a,hb_b,pr]")
+    # Paridade da liga: soma de golpes significativos do índice vs. fights.json
+    def _num(v):
+        try:
+            return float(str(v).split(" ")[0])
+        except (TypeError, ValueError):
+            return 0.0
+    sl_tot = sum(_num((f.get("totals") or {}).get(s, {}).get("Sig. str."))
+                 for f in fights if f.get("res") not in ("draw", "nc") for s in ("a", "b"))
+    if idx.get("league", {}).get("sl") != sl_tot:
+        errors.append(f"data/fights_index.json league.sl divergente ({idx.get('league', {}).get('sl')} != {sl_tot})")
+    # Chunks: união = fights.json, sem perda nem duplicata
+    chunk_ids = []
+    for year, info in (manifest.get("chunks") or {}).items():
+        cp = DATA / info["file"]
+        if not cp.exists():
+            errors.append(f"Chunk ausente: {info['file']}")
+            continue
+        b = cp.read_bytes()
+        if hashlib.sha256(b).hexdigest() != info.get("sha256") or len(b) != info.get("bytes"):
+            errors.append(f"Chunk com hash/tamanho divergente: {info['file']}")
+        chunk = json.loads(b)
+        if chunk.get("n_fights") != len(chunk.get("fights", [])):
+            errors.append(f"Chunk com contagem divergente: {info['file']}")
+        chunk_ids.extend(x["id"] for x in chunk.get("fights", []))
+    if sorted(chunk_ids) != sorted(f["id"] for f in fights):
+        errors.append("data/fights_chunks: união dos chunks diverge de fights.json")
+    # Manifesto: hashes dos arquivos gerados
+    for name, info in (manifest.get("files") or {}).items():
+        fp = DATA / name
+        if not fp.exists():
+            errors.append(f"Arquivo do manifesto ausente: {name}")
+            continue
+        b = fp.read_bytes()
+        if hashlib.sha256(b).hexdigest() != info.get("sha256") or len(b) != info.get("bytes"):
+            errors.append(f"Manifesto com hash/tamanho divergente: {name}")
+    # Lab aggregates: judge_pool só com ids reais
+    pool = (lab or {}).get("judge_pool", [])
+    fids = {f["id"] for f in fights}
+    if not pool or any(x not in fids for x in pool):
+        errors.append("data/lab_aggregates.json judge_pool vazio ou com id inexistente")
+    if not (lab or {}).get("refs") or not (lab or {}).get("apex") or not (lab or {}).get("altitude"):
+        errors.append("data/lab_aggregates.json sem refs/apex/altitude")
 
     # Sync check with analytics & derived JSONs
     an_fighters = analytics.get("fighters", {})

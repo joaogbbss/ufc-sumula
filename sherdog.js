@@ -371,6 +371,9 @@
 
   async function renderFight() {
     const f = fightById(Q.fid); if (!f) return null;
+    // Fase 1: o card PNG da luta usa f.totals — carrega o chunk do ano
+    // sob demanda, em vez de baixar todas as lutas com detalhes.
+    if (window.ensureFightDetail) await window.ensureFightDetail(f.id);
     await loadFightExtras();
     const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const x = cv.getContext('2d'), e = evById(f.ev) || {}, imgs = await photos([f.a.id, f.b.id]);

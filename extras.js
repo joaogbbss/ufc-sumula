@@ -326,16 +326,27 @@
   /* ================= 2) SEJA O JUIZ ================= */
   const judges = (f, order) => { const out = []; const re = /([^\d]+?)\s*(\d{2})\s*-\s*(\d{2})/g; let m; while ((m = re.exec(f.detail || ''))) { const x = +m[2], y = +m[3], n = m[1].replace(/^[\s.,;:]+|[\s.,;:]+$/g, ''); if (n && x >= 20 && x <= 50 && y >= 20 && y <= 50 && Math.abs(x - y) <= 5) out.push({ n, w: order === 'winner_first' || f.res === 'a' ? x : y, l: order === 'winner_first' || f.res === 'a' ? y : x }); } return out; };
   const jscore = () => { try { return { g: 0, r: 0, rn: 0, w: 0, ...JSON.parse(localStorage.sumulaJuiz || '{}') }; } catch { return { g: 0, r: 0, rn: 0, w: 0 }; } };
-  function jNew() {
+  async function jNew() {
     const D = X.d.decisions; if (!D) return;
-    const pool = S.fg.filter(f => D.fights[f.id] && (f.res === 'a' || f.res === 'b') && ((f.rounds || {}).totals || []).length >= 3 && D.fights[f.id][4].length === f.rounds.totals.length);
+    // Fase 1: pool pré-computado em lab_aggregates.json (judge_pool),
+    // em vez de varrer f.rounds de todas as lutas. O detalhe round a
+    // round da luta sorteada é carregado sob demanda (um chunk, um ano).
+    let pool;
+    if (S.labAgg && S.labAgg.judge_pool) {
+      const ids = new Set(S.labAgg.judge_pool);
+      pool = S.fg.filter(f => ids.has(f.id));
+    } else {
+      pool = S.fg.filter(f => D.fights[f.id] && (f.res === 'a' || f.res === 'b') && ((f.rounds || {}).totals || []).length >= 3 && D.fights[f.id][4].length === f.rounds.totals.length);
+    }
     if (!pool.length) { X.jg.f = null; return; }
     const f = pool[Math.floor(Math.random() * pool.length)];
+    if (window.ensureFightDetail) await window.ensureFightDetail(f.id);
+    if (!f.rounds || !f.rounds.totals) { X.jg.f = null; return; }
     X.jg = { f, flip: Math.random() < .5, sc: f.rounds.totals.map(() => null), rev: false };
   }
   function tJg() {
     if (!X.d.decisions) return miss('decisions');
-    if (!X.jg.f) jNew(); const J = X.jg, f = J.f;
+    if (!X.jg.f) return `<p class="mu">${T('Loading a fight…', 'Carregando uma luta…')}</p>`; const J = X.jg, f = J.f;
     if (!f) return `<p class="empty">${T('No decision with round-by-round stats yet.', 'Ainda não há decisão com estatísticas round a round.')}</p>`;
     const A = J.flip ? 'b' : 'a', B = J.flip ? 'a' : 'b', rs = f.rounds.totals, D = X.d.decisions, s = jscore();
     const line = (r, k) => { const t = r[k] || {}; return `${num(t['Sig. str.'])} sig, ${num(t.Td)} TD${num(t.KD) ? ', ' + num(t.KD) + ' KD' : ''}${t.Ctrl && t.Ctrl !== '0:00' ? ', ' + esc(t.Ctrl) : ''}${num(t['Sub. att']) ? ', ' + num(t['Sub. att']) + ' sub' : ''}`; };
@@ -500,6 +511,7 @@
   async function draw() {
     const el = document.querySelector('#xx'); if (!el) return;
     await need(DATA[X.tab]); if (!document.querySelector('#xx')) return;
+    if (X.tab === 'jg' && !X.jg.f) await jNew();
     el.innerHTML = `<div class="seg">${TABS().map(([k, l]) => `<button data-xt="${k}" class="${X.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>` + (['sc', 'cd', 'sy', 'pp', 'cp'].includes(X.tab) ? `<div class="xrow"><span class="xbar" data-xk="x:${X.tab}"></span></div>` : '') + VIEW[X.tab]() + `<p class="mu sm" style="margin-top:1rem">${T('Everything here is exploratory and validated on past data: patterns are hypotheses, not proof.', 'Tudo aqui é exploratório e validado em dados passados: padrões são hipóteses, não provas.')}</p>`;
     const m = document.querySelector('#m');
     m.onclick = e => {
@@ -532,7 +544,7 @@
         }
         draw();
       }
-      else if (d.xj) { const [i, v] = d.xj.split(':'); X.jg.sc[+i] = +v; draw(); } else if (d.xjr) { X.jg.rev = true; draw(); } else if (d.xjn) { jNew(); draw(); }
+      else if (d.xj) { const [i, v] = d.xj.split(':'); X.jg.sc[+i] = +v; draw(); } else if (d.xjr) { X.jg.rev = true; draw(); } else if (d.xjn) { X.jg.f = null; jNew().then(() => draw()); }
       else if (d.xsh) shareImg(d.xsh); else if (d.xad != null) { X.cd.push({ a: mid(X.ca), b: mid(X.cb), t: d.xad === '1' }); X.ca = X.cb = ''; draw(); }
       else if (d.xos) { X.os = d.xos; draw(); } else if (d.xor) { X.or = d.xor; draw(); } else if (d.xcs) { X.cs = d.xcs; draw(); }
       else if (d.xrm) { const [a, b] = d.xrm.split(':'); X.cd = X.cd.filter(o => !(o.a === a && o.b === b)); draw(); }
@@ -621,4 +633,8 @@
   const pT = window.XT, pV = window.XV;
   window.XT = () => [...(pT ? pT() : []), ['extras', 'Extras']];
   window.XV = { ...(pV || {}), extras: view };
+  /* Gancho de navegação (Fase 3): deixa o roteador escolher a aba antes de
+     abrir a tela (Roster, Radar, DNA, Matchmaker, Juiz, Card dos sonhos...).
+     Só muda o estado; o desenho acontece no view() seguinte. */
+  window.XTAB = t => { if (TABS().some(([k]) => k === t)) X.tab = t; };
 })();
