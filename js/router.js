@@ -154,5 +154,19 @@ export function route() {
     }
     ((key && VIEWS[key]) || vHome)(...args);
   };
-  document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches ? document.startViewTransition(run) : run();
+  // View Transitions: o Chrome cancela a transição (e rejeita ready/finished
+  // com AbortError "Transition was aborted because of invalid state.
+  // Viewport size changed") quando o viewport muda de tamanho no meio dela
+  // — no celular isso acontece sempre que a barra de endereço some/aparece,
+  // o teclado abre ou o aparelho gira. Isso NÃO é erro do app, então as
+  // rejeições de ready/finished são engolidas aqui. Um erro real de
+  // renderização continua chegando via updateCallbackDone (não capturado
+  // de propósito) e cai no handler global de "Erro de Promise:".
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    const vt = document.startViewTransition(run);
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+  } else {
+    run();
+  }
 }
