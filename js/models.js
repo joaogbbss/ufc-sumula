@@ -539,7 +539,11 @@ export function probs(ia, ib) {
   const md = massDelta(ia, ib), pdA = physDecay(ia), pdB = physDecay(ib), physNet = (pdB.pen - pdA.pen) + md.pts;
   const t = new Date().toISOString().slice(0, 10), fa = feat(A, ia, t), fb = feat(B, ib, t);
   const x = fa.map((v, i) => v == null || fb[i] == null ? 0 : v - fb[i]), s2 = a.v + b.v;
-  x[0] += physNet * 0.85;
+  // physNet está em pontos de Elo, mas x[0] está em unidades de 400 pontos
+  // (feat() devolve (elo-1500)/400). Sem o /400, um phys_pen de ~30 virava
+  // ~10.000 pontos de Elo e zerava o lutador mais velho (Adesanya x Kopylov
+  // dava Elo 0,0% / Stats 0,0%). É o mesmo /400 de analytics.py (e_eff).
+  x[0] += physNet * 0.85 / 400;
   const pW = sg((a.mu - b.mu + md.mu) / Math.sqrt(1 + Math.PI * s2 / 8)), pS = sg(Math.log(predLR(R.mF, {x}) / (1 - predLR(R.mF, {x}) + 1e-9)) + md.mu * 0.55), pE = predLR(R.mE, {x});
   return {pE, pW, pS, pB: (pW + pS) / 2, best: R.best};
 }
