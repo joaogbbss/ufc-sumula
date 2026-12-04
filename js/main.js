@@ -46,7 +46,9 @@ export async function init() {
     const v = await fetchJson(key);
     res[key] = v; doneN++;
     const label = S.pt ? pt : en;
-    if (v == null) failed.push(label);
+    // 'photos' é opcional: photos.json pode não existir ainda e photoOf()
+    // faz fallback para a foto do scraper — não é falha do boot.
+    if (v == null && key !== 'photos') failed.push(label);
     setProgress(doneN, BOOT_STEPS.length, (S.pt ? 'Carregando ' : 'Loading ') + label + '…', failed);
   }));
   // Índice enxuto (Fase 1) ou fallback para o fights.json completo.
