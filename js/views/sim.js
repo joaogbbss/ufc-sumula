@@ -225,7 +225,10 @@ export function models(q, p) {
   const md = massDelta(q.a, q.b), pdA = physDecay(q.a), pdB = physDecay(q.b), physNet = (pdB.pen - pdA.pen) + md.pts;
   const today = new Date().toISOString().slice(0, 10), fa = feat(a, q.a, today), fb = feat(b, q.b, today);
   const xx = fa.map((v, i) => v == null || fb[i] == null ? 0 : v - fb[i]);
-  xx[0] += physNet * 0.85;
+  // Mesmo ajuste de escala de js/models.js (probs): physNet está em pontos
+  // de Elo, xx[0] em unidades de 400 pontos — sem o /400 o lutador mais
+  // velho era zerado no painel de modelos do Simulador.
+  xx[0] += physNet * 0.85 / 400;
   const ps0 = predLR(R.mF, {x:xx}), ps = sg(Math.log(ps0 / (1 - ps0 + 1e-9)) + md.mu * 0.55), pe = predLR(R.mE, {x:xx}), bl = (p + ps) / 2, m = k => R.M.find(x => x.n === k).ll.toFixed(3);
   const row = (n, k, v) => `<div class="sr"><span style="color:var(--gd)">${pc(v)}</span><span class="lb">${n}${R.best === k ? ' ★' : ''}</span><span style="color:var(--cb)">${pc(1 - v)}</span></div>`;
   return `<h2>${T('Models compared', 'Modelos comparados')}</h2><div class="card" style="padding:.8rem 1.1rem">${row('Elo', 'Elo', pe)}${row('WHR', 'WHR', p)}${row(T('Stats model', 'Modelo de estatísticas'), 'Stats', ps)}${row(T('Blend', 'Combinado'), 'Blend', bl)}<p class="mu sm">${T('★ = lowest blind-test log-loss', '★ = menor log-loss no teste cego')} (Elo ${m('Elo')}, WHR ${m('WHR')}, ${T('stats', 'estatísticas')} ${m('Stats')}, ${T('blend', 'combinado')} ${m('Blend')}). ${T('Details in the Lab tab.', 'Detalhes na aba Lab.')}</p></div>`;
