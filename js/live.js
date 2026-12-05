@@ -47,6 +47,7 @@
  */
 import { NRM, S, T, esc, lb, mid, num } from './state.js';
 import { ensureFighterDetail } from './data.js';
+import { valterPitacoHtml } from './valter.js';
 
 export const ESPN_SCOREBOARD = 'https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard';
 export const LIVE_POLL_MS = 30000;
@@ -460,6 +461,41 @@ export function applyLiveStats(e, stats) {
   liveStatsMap = matchLiveStats(e, stats);
 }
 
+/* ---------- Pitaco do Valter (js/valter.js) ----------
+ * O pitaco aparece SÓ em luta encerrada, num slot próprio
+ * [data-valter] do card — pintado in-place, como os selos e os
+ * stats: nunca re-renderiza a tela, nunca toca no scorecard, no
+ * foco nem no polling. A luta é montada a partir do status oficial
+ * da ESPN (vencedor/método) + os stats do live_stats.json (totals
+ * na ordem do app, já com o flip do matchLiveStats). Sem vencedor
+ * identificado, sem pitaco. */
+export function liveValterFight(e, f, i) {
+  const comp = liveMap.get(i);
+  const st = liveStatusFor(f, comp);
+  if (st?.state !== 'post') return null;
+  const ls = liveStatsMap.get(i);
+  let res = null;
+  if (st.winner === f.a.name) res = 'a';
+  else if (st.winner === f.b.name) res = 'b';
+  else if (ls?.res === 'a' || ls?.res === 'b') res = ls.res;
+  if (!res) return null;
+  return {a: {id: f.a.id, name: f.a.name}, b: {id: f.b.id, name: f.b.name},
+    res, method: ls?.method || st.method || '', round: ls?.round || '', time: ls?.time || '',
+    div: f.div || '', date: e.date || '', totals: ls?.totals || null, sig: ls?.sig || null};
+}
+
+/* Pinta só os slots [data-valter], in-place — o pitaco some
+   sozinho se a luta ainda não terminou (string vazia). */
+export function paintValter(e) {
+  if (typeof document === 'undefined' || !e) return;
+  e.fights.forEach((f, i) => {
+    const slot = document.querySelector(`[data-valter="${slotKey(e, f)}"]`);
+    if (!slot) return;
+    const vf = liveValterFight(e, f, i);
+    slot.innerHTML = vf ? valterPitacoHtml(vf) : '';
+  });
+}
+
 /* Pinta só os slots [data-live-stats], in-place — nunca
    re-renderiza a tela, nunca toca no scorecard. */
 export function paintLiveStats(e) {
@@ -468,6 +504,7 @@ export function paintLiveStats(e) {
     const slot = document.querySelector(`[data-live-stats="${slotKey(e, f)}"]`);
     if (slot) slot.innerHTML = liveStatsHtmlFor(i);
   });
+  paintValter(e);
 }
 
 async function fetchLiveStats() {
@@ -521,6 +558,7 @@ export function paintLive(e) {
   const meta = document.getElementById('live-meta');
   if (meta) meta.innerHTML = liveMetaHtml();
   applyLiveFocus(e);
+  paintValter(e);
 }
 
 async function fetchLive(dateStr) {
