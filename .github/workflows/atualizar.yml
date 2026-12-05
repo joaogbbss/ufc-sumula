@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 9 * * *"   # todos os dias, 9h UTC (só busca o que é novo)
   workflow_dispatch:          # botão "Run workflow" para a carga inicial
+    inputs:
+      force_valter:
+        description: "Gerar a coluna pós-card do Valter mesmo se o evento já foi processado"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -63,6 +68,11 @@ jobs:
         run: python extras.py
       - name: Validar integridade dos dados
         run: python tests/check_data.py
+      - name: Coluna pós-card do Valter (Gemini)
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python valter_pos_card.py ${{ inputs.force_valter && '--force' || '' }}
       - name: Salvar dados no repositório
         if: success()
         run: |
