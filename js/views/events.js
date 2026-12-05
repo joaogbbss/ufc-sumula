@@ -4,6 +4,7 @@ import { ensureFightDetail } from '../data.js';
 import { pbest, pc, probs, lastName, rdTot } from '../models.js';
 import { drawUp, scoreCtl, upRound, upxToggle } from '../ui.js';
 import { liveCompFor, liveFocusIndex, liveFocusToggleText, liveMetaHtml, liveProbFromScorecard, liveSlotHtml, liveStatusFor, liveTodayStr, paintLive, paintLiveStats, preloadLiveDetails, refreshLive, slotKey, startLivePolling, toggleLiveFocus } from '../live.js';
+import { valterPitacoHtml, paintValterColumn } from '../valter.js';
 
 export const fmtOdd = o => o == null ? '' : (o > 0 ? '+' + o : String(o));
 
@@ -98,7 +99,7 @@ export function vAoVivo() {
     const hidden = isDay && focus >= 0 && e.fights.length > 1 && i !== focus;
     return `<div class="card fight${hidden ? ' live-hidden' : ''}"><div class="live-slot" data-live="${slotKey(e, f)}">${liveSlotHtml(e, f, i)}</div><div class="fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
     ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : `<p class="mu sm">${T('no rating yet', 'sem nota ainda')}</p>`}
-    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}<a class="btn sm" href="#/xray/${ia}/${ib}">${T('Stats', 'Estatísticas')}</a></div><div class="live-stats-slot" data-live-stats="${slotKey(e, f)}"></div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
+    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}<a class="btn sm" href="#/xray/${ia}/${ib}">${T('Stats', 'Estatísticas')}</a></div><div class="live-stats-slot" data-live-stats="${slotKey(e, f)}"></div><div class="valter-slot" data-valter="${slotKey(e, f)}"></div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
   }).join('');
   M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="mu sm">${esc(e.name)} · ${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${T('score each round as the fight happens; the card is saved on this device', 'pontue cada round enquanto a luta acontece; o placar fica salvo neste aparelho')}</p><p id="live-meta">${liveMetaHtml()}</p><p><button class="btn sm" data-live-refresh>${T('Refresh now', 'Atualizar agora')}</button></p>${isDay && e.fights.length > 1 ? `<p style="margin:.2rem 0"><button class="btn sm" data-live-toggle>${esc(liveFocusToggleText(e))}</button></p>` : ''}${rows}<button class="btn live-refresh-fab" data-live-refresh>↻ ${esc(T('Refresh now', 'Atualizar agora'))}</button><div class="acts"><a class="btn" href="#/central/eventos">${T('Full upcoming card', 'Card completo dos próximos eventos')}</a></div>`);
   $('#m').onclick = ev => {
@@ -138,15 +139,27 @@ export function fightRow(f) {
   const side = s => `<a class="fa ${w(s)}" href="#/fighter/${mid(f[s].id)}">${s === 'a' ? av(mid(f[s].id), name(f[s]), 'sm') + ' ' : ''}${esc(name(f[s]))}${s === 'b' ? ' ' + av(mid(f[s].id), name(f[s]), 'sm') : ''}</a>`;
   const out = f.res === 'draw' ? T('Draw', 'Empate') : f.res === 'nc' ? T('No contest', 'Sem resultado') : esc(f.method);
   return `<article class="card fight" id="f${f.id}"><div class="fx">${side('a')}<span class="ring"><span>VS</span></span>${side('b')}</div>
-  <div class="fi"><span>${out}</span>${f.round ? `<span>R${esc(f.round)} ${esc(f.time)}</span>` : ''}<span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}${fightMktTag(f)}${f.ref ? `<span>Ref: <a href="#/lab" data-ref="${esc(f.ref)}" onclick="refGo(this)" style="text-decoration:underline">${esc(f.ref)}</a></span>` : ''}${window.XB ? window.XB(f) : ''}<button data-f="${f.id}">${T('Stats', 'Estatísticas')}</button></div><div class="st"></div></article>`;
+  <div class="fi"><span>${out}</span>${f.round ? `<span>R${esc(f.round)} ${esc(f.time)}</span>` : ''}<span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}${fightMktTag(f)}${f.ref ? `<span>Ref: <a href="#/lab" data-ref="${esc(f.ref)}" onclick="refGo(this)" style="text-decoration:underline">${esc(f.ref)}</a></span>` : ''}${window.XB ? window.XB(f) : ''}<button data-f="${f.id}">${T('Stats', 'Estatísticas')}</button><button data-v="${f.id}">🎙️ ${T("Valter's take", 'Pitaco do Valter')}</button></div><div class="st"></div><div class="vt"></div></article>`;
 }
 
 export async function vEvent(id, fid) {
   const e = S.ev.find(x => x.id === id);
   if (!e) return M(empty());
   const fs = S.fg.filter(f => f.ev === id).sort((a, b) => a.ord - b.ord);
-  M(`<a class="mu" href="#/events">${T('All events', 'Todos os eventos')}</a><h1>${esc(e.name)}</h1><p class="mu" style="margin-top:-.6rem">${fmt(e.date)}, ${esc(e.location)}</p>${fs.map(fightRow).join('') || empty()}`);
+  M(`<a class="mu" href="#/events">${T('All events', 'Todos os eventos')}</a><h1>${esc(e.name)}</h1><p class="mu" style="margin-top:-.6rem">${fmt(e.date)}, ${esc(e.location)}</p><div id="valter-col"></div>${fs.map(fightRow).join('') || empty()}`);
+  paintValterColumn($('#valter-col'), id); // coluna pós-card, só se for deste evento
   $('#m').onclick = async ev => {
+    const vb = ev.target.closest('button[data-v]');
+    if (vb) {
+      const a = vb.closest('.fight'), f = fs.find(x => x.id === vb.dataset.v), vt = a.querySelector('.vt');
+      if (!vt.innerHTML) {
+        vt.innerHTML = `<p class="mu">${T('Loading…', 'Carregando…')}</p>`;
+        await ensureFightDetail(f.id);
+        vt.innerHTML = valterPitacoHtml(f) || `<p class="mu sm">${T('No take for this fight — not enough data in the database.', 'Sem pitaco para essa luta — faltam dados na base.')}</p>`;
+      }
+      a.classList.toggle('vopen');
+      return;
+    }
     const b = ev.target.closest('button[data-f]');
     if (!b) return;
     const a = b.closest('.fight'), f = fs.find(x => x.id === b.dataset.f), st = a.querySelector('.st');
