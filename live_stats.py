@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Stats ao vivo do evento de hoje — workflow suplementar.
+
+Raspa SÓ a página do evento de hoje no UFCStats (a mesma fonte do
+scraper principal) e salva um JSON pequeno e separado em
+data/live_stats.json, que a tela Ao Vivo lê a cada refresh de 30 s.
+
+Diferenças para o scraper.py principal (de propósito):
+- NÃO roda analytics.py, build_web_data.py, enrich_external.py nem
+  extras.py;
+- NÃO toca em data/fights.json, events.json nem fighters.json — o
+  evento de hoje continua só em upcoming.json até a rodada diária;
+- NÃO marca o evento como concluído: guarda só as lutas que JÁ têm
+  resultado no UFCStats (parse_fight devolve None sem resultado) e
+  reescreve o arquivo a cada rodada, acumulando as lutas encerradas;
+- NÃO escreve o arquivo se o conteúdo (as lutas) não mudou — sem
+  isso o workflow faria commit vazio a cada 10 min.
+- Gate barato ANTES do Playwright: consulta o scoreboard da ESPN e
+  só raspa se houver pelo menos uma luta encerrada a mais do que o
+  arquivo já tem (sem luta nova, sai com código 0 sem fazer nada).
+  Detalhe honesto: a ESPN pode marcar a luta como encerrada alguns
+  minutos antes do UFCStats publicar os stats dela — nesse caso o
+  scrape roda, o parse_fight não encontra resultado para aquela
+  luta, o arquivo não muda e não há commit.
+
+Uso: python live_stats.py [--max-minutes 8] [--date YYYY-MM-DD]
+     [--event <id-do-evento-no-upcoming.json>]
+Sem evento hoje, sai com código 0 sem fazer nada.
+"""
+import argparse
+import sys
+import time
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import scraper  # noqa: E402 — reaproveita get/event_fight_urls/parse_fight
+
+OUT_NAME = "live_stats.json"
+ESPN_SCOREBOARD = "https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard"
+
+
+def espn_finished_count(day):
+    """Quantas lutas a ESPN já marca como encerradas no dia (state 'post').
+
+    Devolve None se a ESPN não responder — nesse caso o gate deixa
+    passar (o scrape é inofensivo: sem luta nova, o arquivo não muda
+    e não há commit). Não usa Playwright: é só um GET no scoreboard.
+    """
+    url = f"{ESPN_SCOREBOARD}?dates={day.replace('-', '')}"
+    try:
+        r = scraper.S.get(url, timeout=20)
+        data = r.json()
+    except Exception as ex:
+        print(f"Gate ESPN indisponível ({ex}); seguindo para o scrape.")
+        return None
+    n = 0
+    for ev in data.get("events", []):
+        for c in ev.get("competitions", []):
+            if c.get("status", {}).get("type", {}).get("state") == "post":
+                n += 1
+    return n
+
+
+def existing_fight_count():
+    existing = scraper.load(OUT_NAME, None)
+    return len(existing.get("fights", [])) if isinstance(existing, dict) else 0
+
+
+def gate_allows(day):
+    """Gate barato, antes do Playwright: só vale raspar o UFCStats se
+    a ESPN mostrar pelo menos uma luta encerrada a mais do que o
+    arquivo já tem. Devolve (permitido, motivo)."""
+    finished = espn_finished_count(day)
+    if finished is None:
+        return True, "ESPN indisponível"
+    have = existing_fight_count()
+    if finished <= have:
+        return False, f"ESPN: {finished} encerradas, arquivo já tem {have}"
+    return True, f"ESPN: {finished} encerradas, arquivo tem {have}"
+
+
+def pick_fight(f):
+    """Só os campos que o Ao Vivo mostra — nada de id interno a mais."""
+    return {
+        "a_id": f["a"]["id"],
+        "b_id": f["b"]["id"],
+        "a_name": f["a"]["name"],
+        "b_name": f["b"]["name"],
+        "res": f["res"],
+        "method": f.get("method", ""),
+        "round": f.get("round", ""),
+        "time": f.get("time", ""),
+        "totals": f.get("totals"),
+        "sig": f.get("sig"),
+        "rounds": f.get("rounds"),
+    }
+
+
+def find_today_event(upcoming, day, event_id=None):
+    events = (upcoming or {}).get("events", [])
+    if event_id:
+        for e in events:
+            if e["id"] == event_id:
+                return e
+        return {"id": event_id, "name": "", "date": day}
+    for e in events:
+        if e.get("date") == day:
+            return e
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max-minutes", type=float, default=8,
+                    help="tempo máximo de scrape (o resto fica para a próxima rodada)")
+    ap.add_argument("--date", default=date.today().isoformat(),
+                    help="data do evento (padrão: hoje)")
+    ap.add_argument("--event", default=None,
+                    help="id do evento no upcoming.json (padrão: o evento da data)")
+    ap.add_argument("--no-gate", action="store_true",
+                    help="pula o gate da ESPN e raspa direto (ex.: rodada manual forçada)")
+    args = ap.parse_args()
+    t0 = time.time()
+
+    def has_time():
+        return (time.time() - t0) / 60 < args.max_minutes
+
+    upcoming = scraper.load("upcoming.json", {})
+    ev = find_today_event(upcoming, args.date, args.event)
+    if not ev:
+        print(f"Sem evento em {args.date}; nada a fazer.")
+        return 0
+
+    eid = ev["id"]
+    print(f"Evento de hoje: {ev.get('date')} {ev.get('name')} ({eid})")
+    if not args.no_gate:
+        allowed, why = gate_allows(args.date)
+        print(f"Gate: {why}.")
+        if not allowed:
+            print("Sem luta nova encerrada; nada a fazer.")
+            return 0
+    try:
+        urls = scraper.event_fight_urls(eid)
+    except Exception as ex:
+        print(f"ERRO ao listar as lutas do evento: {ex}")
+        return 0
+    print(f"{len(urls)} lutas no card.")
+
+    fights = []
+    for i, u in enumerate(urls):
+        if not has_time():
+            print("Tempo esgotado; o restante continua na próxima rodada.")
+            break
+        try:
+            f = scraper.parse_fight(u, ev, i)
+        except Exception as ex:
+            print(f"ERRO na luta {i} ({u}): {ex}")
+            continue
+        if f:
+            fights.append(pick_fight(f))
+    print(f"{len(fights)}/{len(urls)} lutas com resultado no UFCStats.")
+
+    if not fights:
+        print("Nenhuma luta encerrada ainda; arquivo não criado/alterado.")
+        return 0
+
+    payload = {
+        "event_id": eid,
+        "event_name": ev.get("name", ""),
+        "date": ev.get("date", args.date),
+        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "fights": fights,
+    }
+    # Só escreve se as lutas mudaram — o carimbo `updated` sozinho não
+    # conta como mudança, senão toda rodada geraria um commit vazio.
+    existing = scraper.load(OUT_NAME, None)
+    if isinstance(existing, dict) and existing.get("fights") == fights \
+            and existing.get("event_id") == eid:
+        print("Sem mudanças nas lutas; arquivo mantido.")
+        return 0
+    scraper.save(OUT_NAME, payload)
+    print(f"Salvo data/{OUT_NAME}: {len(fights)} lutas.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
