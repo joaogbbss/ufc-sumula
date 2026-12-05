@@ -26,11 +26,14 @@ Diferenças para o scraper.py principal (de propósito):
 Uso: python live_stats.py [--max-minutes 8] [--date YYYY-MM-DD]
      [--event <id-do-evento-no-upcoming.json>]
 Sem evento hoje, sai com código 0 sem fazer nada.
+Se não houver evento na data pedida, tenta o dia anterior (card de
+sábado à noite no Brasil que termina na madrugada de domingo em UTC);
+--date explícito não usa esse fallback.
 """
 import argparse
 import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -111,12 +114,41 @@ def find_today_event(upcoming, day, event_id=None):
     return None
 
 
+def resolve_event(upcoming, day, event_id=None, explicit_date=False):
+    """Resolve o evento a raspar e a data dele.
+
+    Devolve (evento, data_resolvida) ou (None, day).
+    - --event explícito: só ele (mesmo comportamento de antes).
+    - --date explícito: só essa data, sem fallback.
+    - Padrão: tenta a data pedida; se não houver evento nela, tenta o
+      dia anterior — card de sábado à noite no Brasil que termina
+      depois da meia-noite em UTC (ex.: principal acaba 4h de domingo
+      BRT = 07h UTC de domingo). Nas rodadas de domingo de madrugada
+      o evento ainda é o de sábado, e é a data DELE que o gate e o
+      scrape devem usar — senão o gate consulta o dia errado na ESPN
+      e fecha.
+    """
+    if event_id:
+        ev = find_today_event(upcoming, day, event_id)
+        return ev, ev.get("date", day)
+    ev = find_today_event(upcoming, day)
+    if ev:
+        return ev, ev.get("date", day)
+    if explicit_date:
+        return None, day
+    prev = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+    ev = find_today_event(upcoming, prev)
+    if ev:
+        return ev, ev.get("date", prev)
+    return None, day
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-minutes", type=float, default=8,
                     help="tempo máximo de scrape (o resto fica para a próxima rodada)")
-    ap.add_argument("--date", default=date.today().isoformat(),
-                    help="data do evento (padrão: hoje)")
+    ap.add_argument("--date", default=None,
+                    help="data do evento (padrão: hoje; explícita não usa o fallback do dia anterior)")
     ap.add_argument("--event", default=None,
                     help="id do evento no upcoming.json (padrão: o evento da data)")
     ap.add_argument("--no-gate", action="store_true",
@@ -127,16 +159,20 @@ def main():
     def has_time():
         return (time.time() - t0) / 60 < args.max_minutes
 
+    requested_day = args.date or date.today().isoformat()
+    explicit_date = args.date is not None
     upcoming = scraper.load("upcoming.json", {})
-    ev = find_today_event(upcoming, args.date, args.event)
+    ev, ev_day = resolve_event(upcoming, requested_day, args.event, explicit_date)
     if not ev:
-        print(f"Sem evento em {args.date}; nada a fazer.")
+        print(f"Sem evento em {requested_day}"
+              + ("" if explicit_date else " nem no dia anterior")
+              + "; nada a fazer.")
         return 0
 
     eid = ev["id"]
-    print(f"Evento de hoje: {ev.get('date')} {ev.get('name')} ({eid})")
+    print(f"Evento: {ev.get('date')} {ev.get('name')} ({eid}) — data resolvida: {ev_day}")
     if not args.no_gate:
-        allowed, why = gate_allows(args.date)
+        allowed, why = gate_allows(ev_day)
         print(f"Gate: {why}.")
         if not allowed:
             print("Sem luta nova encerrada; nada a fazer.")
@@ -169,7 +205,7 @@ def main():
     payload = {
         "event_id": eid,
         "event_name": ev.get("name", ""),
-        "date": ev.get("date", args.date),
+        "date": ev.get("date", ev_day),
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fights": fights,
     }
