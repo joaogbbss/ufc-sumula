@@ -317,6 +317,16 @@ h2.xh{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .8rem}h1 .xbar{ma
 .live-judges b{color:var(--tx)}
 .live-ufcstats{margin-top:.3rem;font:600 .8rem var(--b)}
 .live-ufcstats a{color:var(--gd2);text-decoration:underline}
+/* Botão "Atualizar agora" fixo no Ao Vivo: sempre ao alcance, sem
+   rolar a página. Espelha o "↑" (.totop, canto inferior direito)
+   no canto inferior esquerdo, acima da barra de pilares — nunca
+   cobre o "↑" nem os botões do scorecard. Só variáveis dos temas. */
+.live-refresh-fab{position:fixed;left:1rem;bottom:calc(4.8rem + env(safe-area-inset-bottom));z-index:20;padding:.55rem .95rem;border-radius:999px;background:linear-gradient(180deg,var(--gd2),var(--gd));color:var(--ink-on-gd);border:1px solid var(--gd);box-shadow:var(--shadow);font:700 .85rem var(--b);white-space:nowrap}
+@media(min-width:860px){.live-refresh-fab{bottom:1.2rem}}
+/* Foco estilo Tapology: cards fora da luta em destaque, escondidos
+   (os nós continuam existindo — o polling, o scorecard e os stats
+   continuam funcionando). */
+.live-hidden{display:none}
 .live-stats{margin:.55rem 0 .1rem}
 .live-stats-head{margin:0 0 .15rem;font-size:.85rem}
 
