@@ -3,7 +3,7 @@ import { $, M, S, T, av, empty, esc, fmt, lb, mid, name, num, saveMe } from '../
 import { ensureFightDetail } from '../data.js';
 import { pbest, pc, probs, lastName, rdTot } from '../models.js';
 import { drawUp, scoreCtl, upRound, upxToggle } from '../ui.js';
-import { liveCompFor, liveMetaHtml, liveProbFromScorecard, liveSlotHtml, liveStatusFor, paintLive, preloadLiveDetails, refreshLive, slotKey, startLivePolling } from '../live.js';
+import { liveCompFor, liveMetaHtml, liveProbFromScorecard, liveSlotHtml, liveStatusFor, paintLive, paintLiveStats, preloadLiveDetails, refreshLive, slotKey, startLivePolling } from '../live.js';
 
 export const fmtOdd = o => o == null ? '' : (o > 0 ? '+' + o : String(o));
 
@@ -91,7 +91,7 @@ export function vAoVivo() {
     const ia = mid(f.a.id), ib = mid(f.b.id), k = `${e.id}:${ia}:${ib}`, pr = probs(ia, ib), pb = pr ? pbest(pr) : 0;
     return `<div class="card fight"><div class="live-slot" data-live="${slotKey(e, f)}">${liveSlotHtml(e, f, i)}</div><div class="fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
     ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : `<p class="mu sm">${T('no rating yet', 'sem nota ainda')}</p>`}
-    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}<a class="btn sm" href="#/xray/${ia}/${ib}">${T('Stats', 'Estatísticas')}</a></div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
+    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}<a class="btn sm" href="#/xray/${ia}/${ib}">${T('Stats', 'Estatísticas')}</a></div><div class="live-stats-slot" data-live-stats="${slotKey(e, f)}"></div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
   }).join('');
   M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="mu sm">${esc(e.name)} · ${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${T('score each round as the fight happens; the card is saved on this device', 'pontue cada round enquanto a luta acontece; o placar fica salvo neste aparelho')}</p><p id="live-meta">${liveMetaHtml()}</p><p><button class="btn sm" data-live-refresh>${T('Refresh now', 'Atualizar agora')}</button></p>${rows}<div class="acts"><a class="btn" href="#/central/eventos">${T('Full upcoming card', 'Card completo dos próximos eventos')}</a></div>`);
   $('#m').onclick = ev => {
@@ -101,6 +101,7 @@ export function vAoVivo() {
     if (rd) { upRound(rd.dataset.rd); vAoVivo(); }
   };
   paintLive(e);
+  paintLiveStats(e);
   preloadLiveDetails(e);
   startLivePolling(e);
 }
