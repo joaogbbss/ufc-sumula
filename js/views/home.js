@@ -1,6 +1,7 @@
 /* js/views/home.js — Fase 2 (ES Modules). Tela Início. */
-import { M, S, T, YR, av, esc, fmt, mid } from '../state.js';
+import { $, M, S, T, YR, av, esc, fmt, mid } from '../state.js';
 import { getE, p4p, pc, probs } from '../models.js';
+import { paintValterColumn } from '../valter.js';
 
 /* ---------- Views ---------- */
 export const ACTIVE_DIVS = ['Heavyweight', 'Light Heavyweight', 'Middleweight', 'Welterweight', 'Lightweight', 'Featherweight', 'Bantamweight', 'Flyweight', "Women's Bantamweight", "Women's Flyweight", "Women's Strawweight"];
@@ -48,6 +49,7 @@ export function vHome() {
 
   M(`<h1>${T('UFC Central', 'Central UFC')}</h1>
   <p class="mu sm">${S.ev.length} ${T('events', 'eventos')} · ${S.fg.length.toLocaleString(S.pt ? 'pt-BR' : 'en-US')} ${T('fights', 'lutas')} · ${S.F.size.toLocaleString(S.pt ? 'pt-BR' : 'en-US')} ${T('fighters', 'lutadores')}</p>
+  <div id="valter-col"></div>
   <div class="card" style="padding:.85rem 1.1rem;display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;border-left:3px solid var(--gd)">
     <div><b>🎮 ${T('UFC Lab Games: Secret DNA & Matchmaker Mode', 'Games Súmula UFC: DNA Secreto & Modo Matchmaker')}</b><div class="mu sm">${T('Guess today’s mystery fighter from their tactical radar or build a 5-fight card under a salary cap.', 'Adivinhe o lutador do dia pelo radar tático ou monte um card de 5 lutas sob teto salarial.')}</div></div>
     <a class="btn" style="background:var(--gd);color:#000" href="#/jogos">${T('Play now', 'Jogar agora')}</a>
@@ -59,4 +61,5 @@ export function vHome() {
     <div><h2>${T('Top 5 Pound-for-Pound (WHR)', 'Top 5 Pound-for-Pound (WHR)')}</h2><div class="card" style="padding:.5rem .9rem">${topP4P.map((x, i) => `<a class="sr" style="grid-template-columns:1.5rem 1fr auto;align-items:center" href="#/fighter/${x.id}"><b style="color:var(--gd)">${i + 1}</b><span><b>${esc(S.F.get(x.id)?.name || x.id)}</b> <span class="mu sm">${esc(x.div)}</span></span><b>${x.v.toFixed(2)}σ</b></a>`).join('')}</div></div>
     <div><h2>${T('Longest active UFC win streaks', 'Maiores sequências ativas no UFC')}</h2><div class="card" style="padding:.5rem .9rem">${bestStreak.map(([id, s]) => `<a class="sr" style="grid-template-columns:1fr auto;align-items:center" href="#/fighter/${id}"><b>${esc(S.F.get(id)?.name || id)}</b><b class="up">${s} ${T('wins', 'vitórias')}</b></a>`).join('')}</div></div>
   </div>`);
+  paintValterColumn($('#valter-col'), null); // coluna pós-card do último evento, se existir
 }
