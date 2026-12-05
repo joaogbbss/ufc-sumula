@@ -330,6 +330,18 @@ h2.xh{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .8rem}h1 .xbar{ma
 .live-hidden{display:none}
 .live-stats{margin:.55rem 0 .1rem}
 .live-stats-head{margin:0 0 .15rem;font-size:.85rem}
+/* Valter Analista — Pitaco pós-luta (Parte 1, determinístico) */
+.valter{margin:.55rem 0 .1rem;border-top:1px dashed var(--ln);padding:.5rem 0 0}
+.valter>summary{font-size:.85rem;letter-spacing:.02em;text-transform:none}
+.valter ul{margin:.45rem 0 0;padding-left:1.15rem}
+.valter li{font-size:.88rem;margin:.35rem 0}
+.valter li b{color:var(--tx)}
+.fight .vt{display:none;padding-top:.5rem}.fight.vopen .vt{display:block}
+/* Valter Analista — Coluna Pós-Card (Parte 2, gerada por IA no workflow) */
+.valter-col{margin:.8rem 0;border-left:3px solid var(--gd)}
+.valter-col ul{margin:.2rem 0 0;padding-left:1.15rem}
+.valter-col li{font-size:.88rem;margin:.3rem 0}
+.valter-col li b{color:var(--tx)}
 
 /* ---- Banner de atualização do Service Worker (Fase 4) ---- */
 /* Discreto, nos dois temas (usa as variáveis do tema). No celular fica
