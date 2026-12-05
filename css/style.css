@@ -151,7 +151,7 @@ a.card:active{transform:scale(.993)}
 .fa.w::before{content:"W · ";color:var(--win);font-weight:800}
 html[lang^=pt] .fa.w::before{content:"V · "}
 .fi{display:flex;flex-wrap:wrap;gap:.35rem .65rem;align-items:center;margin-top:.65rem;font-size:.8rem;color:var(--mu)}
-.fi button{margin-left:auto}
+.fi button,.fi .btn{margin-left:auto}
 .tag{
   display:inline-flex;align-items:center;gap:.25rem;
   color:var(--ink-on-gd);background:var(--gd);
@@ -315,6 +315,10 @@ h2.xh{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .8rem}h1 .xbar{ma
 .live-winner b{color:var(--gd2)}
 .live-judges{margin-top:.25rem;font:600 .8rem var(--b);color:var(--mu)}
 .live-judges b{color:var(--tx)}
+.live-ufcstats{margin-top:.3rem;font:600 .8rem var(--b)}
+.live-ufcstats a{color:var(--gd2);text-decoration:underline}
+.live-stats{margin:.55rem 0 .1rem}
+.live-stats-head{margin:0 0 .15rem;font-size:.85rem}
 
 /* ---- Banner de atualização do Service Worker (Fase 4) ---- */
 /* Discreto, nos dois temas (usa as variáveis do tema). No celular fica
