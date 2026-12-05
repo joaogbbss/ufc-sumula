@@ -1,0 +1,126 @@
+name: Atualizar stats ao vivo
+
+# Workflow SUPLEMENTAR ao "Atualizar base UFC": raspa SÓ o evento de
+# hoje no UFCStats e salva data/live_stats.json, que a tela Ao Vivo
+# lê a cada refresh de 30 s. NÃO roda analytics.py, NÃO mexe em
+# data/fights.json e NÃO gera os chunks — por isso é leve e rápido.
+# Roda a cada 10 min aos sábados e na madrugada de domingo (até
+# ~04h50 BRT), e só faz o trabalho pesado se o gate barato confirmar
+# que há pelo menos uma luta encerrada a mais do que o
+# data/live_stats.json já tem (o gate compara o scoreboard da ESPN
+# com o arquivo commitado — sem luta nova, encerra sem instalar o
+# Playwright). Commit só se data/live_stats.json mudou.
+#
+# ATENÇÃO: este arquivo precisa ser criado pela web no GitHub
+# (Actions > New workflow, ou Add file > Create new file em
+# .github/workflows/). O conector usado aqui não tem permissão
+# `workflows` e o push deste arquivo dá 403 — o resto do código
+# sobe normalmente pelo fluxo de sempre.
+
+on:
+  schedule:
+    - cron: "*/10 * * * 6"   # a cada 10 min aos sábados
+    - cron: "*/10 0-7 * * 0" # a cada 10 min domingo 00h-07h50 UTC (até ~04h50 BRT)
+  workflow_dispatch:          # botão "Run workflow" para rodar fora do horário
+    inputs:
+      force:
+        description: "Ignorar o gate da ESPN e raspar mesmo assim"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dados-ufc
+  cancel-in-progress: false
+
+jobs:
+  # Gate barato (segundos, sem Playwright): encerra aqui se não
+  # houver luta nova encerrada. Lê o scoreboard da ESPN de hoje E
+  # de ontem (para cobrir o card que entra na madrugada de
+  # domingo), conta as lutas com status 'post' em cada dia e
+  # compara com quantas lutas com resultado o data/live_stats.json
+  # já commitado tem naquela data (0 se não existir ou se for de
+  # outro dia). O scrape só acontece quando a ESPN mostra pelo
+  # menos uma luta encerrada a mais do que o arquivo já tem.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          if [ "${{ inputs.force }}" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          today = datetime.now(timezone.utc).date()
+          yesterday = today - timedelta(days=1)
+          post = {}
+          for key, d in {"today": today, "yesterday": yesterday}.items():
+              ds = d.strftime("%Y%m%d")
+              url = f"https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard?dates={ds}"
+              n = 0
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as r:
+                      data = json.loads(r.read().decode("utf-8"))
+                  for ev in data.get("events", []):
+                      for c in ev.get("competitions", []):
+                          if c.get("status", {}).get("type", {}).get("state") == "post":
+                              n += 1
+              except Exception as ex:
+                  print(f"gate: ESPN indisponível em {ds} ({ex}); tentando de novo em 10 min.")
+                  n = -1
+              post[key] = n
+          have = {"today": 0, "yesterday": 0}
+          p = Path("data/live_stats.json")
+          if p.exists():
+              try:
+                  doc = json.loads(p.read_text("utf-8"))
+                  fdate = doc.get("date", "")
+                  n = len(doc.get("fights", []))
+                  if fdate == today.isoformat():
+                      have["today"] = n
+                  elif fdate == yesterday.isoformat():
+                      have["yesterday"] = n
+              except Exception:
+                  pass
+          run = (post["today"] > have["today"]) or (post["yesterday"] > have["yesterday"])
+          print(f"gate: ESPN encerradas hoje={post['today']} (arquivo tem {have['today']}), ontem={post['yesterday']} (arquivo tem {have['yesterday']}) => run={str(run).lower()}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"run={str(run).lower()}\n")
+          PY
+
+  # Trabalho pesado, só se o gate passar.
+  scrape:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4 lxml playwright
+      - run: playwright install --with-deps chromium
+      - name: Raspar só o evento de hoje
+        run: python live_stats.py --max-minutes 8
+      - name: Commit só se data/live_stats.json mudou
+        run: |
+          if [ -n "$(git status --porcelain -- data/live_stats.json)" ]; then
+            git config user.name "ufc-bot"
+            git config user.email "ufc-bot@users.noreply.github.com"
+            git add data/live_stats.json
+            git commit -m "Ao vivo: stats do evento de hoje (UFCStats)"
+            git push
+          else
+            echo "live_stats.json sem mudanças; nenhum commit."
+          fi
