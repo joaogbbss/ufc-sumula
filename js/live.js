@@ -178,6 +178,91 @@ export function liveProbFromScorecard(pBlend, rds) {
 
 export const parseScoreboard = j => (j && Array.isArray(j.events) && j.events[0]?.competitions) || [];
 
+/* ---------- Checagem de decisão AO VIVO ("roubo?") ----------
+ * Porte do run_decisions (analytics.py) para o JS, com os MESMOS
+ * coeficientes do data/decisions.json já carregado no boot (S.dd).
+ * Fórmula — espelho exato do Python:
+ *   x = soma, round a round, de round_vec(a, b) [abaixo]; sem
+ *   intercepto (fit_lr não tem termo constante) e SEM padronizar
+ *   aqui: o "b" gravado em decisions.json JÁ é full_b/sd
+ *   (analytics.py: "b": [round(full["b"][j]/full["sd"][j], 4)]),
+ *   então logit = soma(b[j] * x[j]) e p = sigmoid(logit) é a
+ *   probabilidade de o lutador A (ordem do app) ter vencido.
+ *   po = p se o vencedor oficial foi A, 1-p se foi B.
+ *   classe pelos cortes do modelo: po>=0.60 coerente, >=0.35
+ *   apertada, >=0.15 questionável, abaixo disso possível roubo.
+ * O selo é ESTIMATIVA do modelo completo — o po gravado no
+ * decisions.json usa os modelos por fold (validação cruzada), por
+ * isso o número ao vivo pode diferir alguns pontos do oficial que
+ * entra na rodada diária. Nunca é fato nem veredito: é só o que
+ * os números dizem. Só vale para decisão por pontos (kind dec);
+ * KO/TKO/finalização não têm checagem. Sem rounds.totals ou sem
+ * decisão, não há selo. */
+export const DEC_NAMES = ['sig', 'tot', 'td', 'kd', 'ctrl', 'sub', 'led_sig', 'led_ctrl'];
+export const DEC_CUTS = [0.6, 0.35, 0.15];
+export const DEC_LABELS = () => [T('Stats agree', 'Números concordam'), T('Close fight', 'Luta apertada'), T('Questionable', 'Questionável'), T('Possible robbery', 'Possível roubo')];
+export const DEC_COL = ['var(--win)', 'var(--mu)', 'var(--gd)', 'var(--loss)'];
+
+/* "M:SS" -> segundos; "--"/ausente -> 0. Espelho de seconds() em analytics.py. */
+export const ctrlSeconds = v => {
+  if (!v || String(v).indexOf(':') < 0) return 0;
+  const [m, s] = String(v).trim().split(':');
+  const n = (+m || 0) * 60 + (+s || 0);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const sgn = x => (x > 0) - (x < 0);
+
+/* Diferenças A menos B de UM round — espelho de round_vec() em
+   analytics.py: sig/10, tot/10, td, kd, ctrl em minutos, sub att,
+   led_sig (quem levou o round em sig) e led_ctrl (idem, só se a
+   diferença de controle for >= 0,5 min). num() já trata "31 of 40"
+   e ausente como 0, como num() no Python. */
+export function decisionRoundVec(a, b) {
+  const sig = num(a?.['Sig. str.']) - num(b?.['Sig. str.']);
+  const ctl = (ctrlSeconds(a?.['Ctrl']) - ctrlSeconds(b?.['Ctrl'])) / 60;
+  return [sig / 10, (num(a?.['Total str.']) - num(b?.['Total str.'])) / 10,
+    num(a?.['Td']) - num(b?.['Td']), num(a?.['KD']) - num(b?.['KD']), ctl,
+    num(a?.['Sub. att']) - num(b?.['Sub. att']), sgn(sig), Math.abs(ctl) >= 0.5 ? sgn(ctl) : 0];
+}
+
+/* Checagem de decisão para uma luta do live_stats.json (já na ordem
+   A/B do app — matchLiveStats faz o flip). `st` = {res, rounds};
+   `model` = {b:[8 números], cuts:[0.6, 0.35, 0.15]} (S.dd.model).
+   Retorna {po, cls} ou null (sem rounds, sem vencedor definido,
+   empate/sem resultado, ou sem modelo). A soma por round é a
+   mesma do Python: x = soma dos vetores de cada round. */
+export function decisionCheckLive(st, model) {
+  const rounds = st?.rounds?.totals || [];
+  if (!rounds.length || (st?.res !== 'a' && st?.res !== 'b')) return null;
+  const b = model?.b;
+  if (!Array.isArray(b) || b.length !== DEC_NAMES.length) return null;
+  const x = new Array(DEC_NAMES.length).fill(0);
+  for (const r of rounds) {
+    const v = decisionRoundVec(r.a || {}, r.b || {});
+    for (let j = 0; j < x.length; j++) x[j] += v[j];
+  }
+  const z = Math.max(-30, Math.min(30, b.reduce((s, bj, j) => s + bj * x[j], 0)));
+  const p = 1 / (1 + Math.exp(-z));
+  const po = st.res === 'a' ? p : 1 - p;
+  const cuts = Array.isArray(model?.cuts) && model.cuts.length === 3 ? model.cuts : DEC_CUTS;
+  const cls = po >= cuts[0] ? 0 : po >= cuts[1] ? 1 : po >= cuts[2] ? 2 : 3;
+  return {po, cls, p};
+}
+
+/* Selo da luta i do card ao vivo, ou null: decisão por pontos
+   (placar dos juízes na ESPN ou method "Decision" do UFCStats)
+   com rounds.totals e modelo carregado. O modelo vem de S.dd
+   (decisions.json do boot); sem ele, sem selo. `comp` é a
+   competition da ESPN da luta (liveMap por padrão). */
+export function liveDecisionCheckFor(i, comp = liveMap.get(i)) {
+  const st = liveStatsMap.get(i);
+  if (!st) return null;
+  const isDec = !!judgeScores(comp || {}) || /decision/i.test(st.method || '');
+  if (!isDec) return null;
+  return decisionCheckLive(st, S.dd?.model || null);
+}
+
 /* ---------- Polling + pintura na tela (DOM) ---------- */
 
 let liveTimer = null;
@@ -281,9 +366,10 @@ export function toggleLiveFocus(e) {
  * UFCStats (scraper.py upcoming(): e["id"] = uid(href) da página
  * de eventos futuros), então o link é
  * https://ufcstats.com/event-details/{e.id}. Os stats completos
- * DENTRO do app (totals/sig/por round, botão Estatísticas do
- * evento passado) só entram quando o workflow "Atualizar base UFC"
- * roda (1x/dia às 9h UTC, ou manual em Actions > Run workflow). */
+ * DENTRO do app (totals/sig/por round, no mesmo nível dos scrapes
+ * antigos) chegam pelo workflow suplementar "Atualizar stats ao
+ * vivo" (data/live_stats.json, a cada 10 min em dia de evento) —
+ * ver liveStatsHtmlFor() e o selo de decisão ao vivo abaixo. */
 export function liveFightStatsLinkHtml(e) {
   if (!e?.id) return '';
   return `<div class="live-ufcstats"><a href="https://ufcstats.com/event-details/${esc(e.id)}" target="_blank" rel="noopener">${esc(T('Fight stats on UFCStats', 'Stats da luta no UFCStats'))} ↗</a></div>`;
@@ -302,7 +388,8 @@ export function liveFightStatsLinkHtml(e) {
  * após ela acabar, então só há dados para lutas encerradas; sem
  * dados, o bloco não existe (nem vazio, sem buraco no layout).
  * Os valores vêm crus como no fights.json ("31 of 40") e num()
- * extrai o número para a barra — mesmo visual dos statRows. */
+ * extrai o número para a barra — mesmo visual dos statRows, com
+ * o detalhe completo (totals + sig + por round). */
 export const LIVE_STATS_URL = 'data/live_stats.json';
 
 let liveStatsData = null;
@@ -333,24 +420,44 @@ export function matchLiveStats(e, data) {
 
 export const liveStatsForFight = i => liveStatsMap.get(i) || null;
 
-/* Bloco "Stats da luta" — KD / golpes significativos / quedas /
-   finalizações tentadas, no mesmo visual dos statRows (valor dos
-   dois lados + barra). Sem stats, string vazia. */
+/* Bloco "Stats da luta" — o MESMO nível de detalhe dos scrapes
+   antigos (statRows em js/views/events.js): totals [KD, Sig. str.,
+   Total str., Td, Sub. att, Rev., Ctrl], sig [Head, Body, Leg,
+   Distance, Clinch, Ground] e golpes significativos por round
+   (rounds.totals) — mesmo visual de barras (.sr/.bar) e mesmos
+   rótulos (lb). O live_stats.py JÁ salva totals/sig/rounds crus
+   (pick_fight); o que era raso era só esta renderização. Sem
+   sig/rounds, mostra só o que houver (totals) — sem buraco no
+   layout. Sem stats, string vazia (o bloco não existe). */
 export function liveStatsHtmlFor(i) {
   const st = liveStatsMap.get(i);
   if (!st?.totals) return '';
   const tone = s => st.res === 'draw' || st.res === 'nc' ? 'var(--mu)' : st.res === s ? 'var(--win)' : 'var(--loss)';
-  const row = (k, a, b) => {
+  const rowLb = (label, a, b) => {
     if (a === undefined || b === undefined) return '';
     const x = num(a), y = num(b), t = x + y || 1;
-    return `<div class="sr"><span>${esc(a)}</span><span class="lb">${esc(lb(k))}</span><span>${esc(b)}</span><div class="bar"><i style="--w:${x / t * 100}%;--c:${tone('a')}"></i><i style="--w:${y / t * 100}%;--c:${tone('b')}"></i></div></div>`;
+    return `<div class="sr"><span>${esc(a)}</span><span class="lb">${esc(label)}</span><span>${esc(b)}</span><div class="bar"><i style="--w:${x / t * 100}%;--c:${tone('a')}"></i><i style="--w:${y / t * 100}%;--c:${tone('b')}"></i></div></div>`;
   };
+  const row = (k, a, b) => rowLb(lb(k), a, b);
   let h = '';
-  for (const k of ['KD', 'Sig. str.', 'Td', 'Sub. att']) h += row(k, st.totals.a?.[k], st.totals.b?.[k]);
+  for (const [src, keys] of [[st.totals, ['KD', 'Sig. str.', 'Total str.', 'Td', 'Sub. att', 'Rev.', 'Ctrl']], [st.sig, ['Head', 'Body', 'Leg', 'Distance', 'Clinch', 'Ground']]]) {
+    if (src) for (const k of keys) if (src.a?.[k] !== undefined) h += row(k, src.a[k], src.b[k]);
+  }
+  const rt = st.rounds?.totals || [];
+  if (rt.length) h += `<h2>${esc(T('Significant strikes by round', 'Golpes significativos por round'))}</h2>` + rt.map((r, j) => rowLb('Round ' + (j + 1), r.a?.['Sig. str.'] ?? '-', r.b?.['Sig. str.'] ?? '-')).join('');
   if (!h) return '';
   const when = liveStatsData?.updated ? new Date(liveStatsData.updated) : null;
   const whenTxt = when && !isNaN(when) ? when.toLocaleTimeString(S.pt ? 'pt-BR' : 'en-US', {hour: '2-digit', minute: '2-digit'}) : '';
   return `<div class="live-stats"><p class="live-stats-head"><b>${esc(T('Fight stats', 'Stats da luta'))}</b> <span class="mu sm">UFCStats${whenTxt ? ` · ${esc(whenTxt)}` : ''}</span></p>${h}</div>`;
+}
+
+/* Aplica um live_stats.json já baixado ao mapa da tela (e guarda o
+   carimbo de atualização). Extraído de refreshLive() para o selo e
+   o smoke poderem alimentar o mapa sem fetch. */
+export function applyLiveStats(e, stats) {
+  if (!stats) return;
+  liveStatsData = stats;
+  liveStatsMap = matchLiveStats(e, stats);
 }
 
 /* Pinta só os slots [data-live-stats], in-place — nunca
@@ -377,16 +484,21 @@ async function fetchLiveStats() {
   }
 }
 
-export function liveSlotHtml(e, f, i) {
-  const s = liveStatusFor(f, liveMap.get(i));
+export function liveSlotHtml(e, f, i, comp = liveMap.get(i)) {
+  const s = liveStatusFor(f, comp);
   if (!s) return `<div class="live-head wait"><span>${esc(T('Fetching live results…', 'Buscando resultado ao vivo…'))}</span></div>`;
   if (s.state === 'in') {
     return `<div class="live-head live"><span class="live-dot"></span><b>${esc(T('LIVE', 'AO VIVO'))}</b><span class="live-clock">R${esc(s.period ?? '?')}${s.clock ? ` · ${esc(s.clock)}` : ''}</span></div>`;
   }
   if (s.state === 'post') {
+    const chk = liveDecisionCheckFor(i, comp);
+    const chkHtml = chk
+      ? `<div class="live-check"><span class="tag" style="background:${DEC_COL[chk.cls]};color:#000">${esc(DEC_LABELS()[chk.cls])}</span> <span class="mu sm">${esc(T('model', 'modelo'))}: ${(chk.po * 100).toFixed(0)}% · ${esc(T('model estimate, not a verdict', 'estimativa do modelo, não um veredito'))}</span></div>`
+      : '';
     return `<div class="live-head done"><b>${esc(T('Finished', 'Encerrada'))}</b>${s.winner ? `<span class="live-winner">${esc(T('Winner', 'Venceu'))} <b>${esc(s.winner)}</b></span>` : ''}</div>`
       + (s.scores ? `<div class="live-judges">${esc(T('Judges', 'Juízes'))} · ${s.scores.map(x => esc(x)).join(' · ')}</div>`
         : `<div class="live-judges">${esc(s.method)}</div>`)
+      + chkHtml
       + liveFightStatsLinkHtml(e);
   }
   return `<div class="live-head wait"><span>${esc(s.label)}</span></div>`;
@@ -431,8 +543,7 @@ export async function refreshLive(e) {
   if (!e) return false;
   const [comps, stats] = await Promise.all([fetchLive(e.date), fetchLiveStats()]);
   if (stats) { // 404/erro mantém os stats anteriores; evento diferente zera o mapa
-    liveStatsData = stats;
-    liveStatsMap = matchLiveStats(e, stats);
+    applyLiveStats(e, stats);
   }
   if (!comps) { liveError = true; paintLive(e); paintLiveStats(e); return false; }
   liveError = false;
