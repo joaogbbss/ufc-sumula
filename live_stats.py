@@ -15,6 +15,15 @@ Diferenças para o scraper.py principal (de propósito):
   reescreve o arquivo a cada rodada, acumulando as lutas encerradas;
 - NÃO escreve o arquivo se o conteúdo (as lutas) não mudou — sem
   isso o workflow faria commit vazio a cada 10 min.
+- INCREMENTAL: lê o data/live_stats.json existente e pula as lutas
+  que já têm stats completos gravados (totals com Sig. str. dos
+  dois lados), raspando só as lutas novas/incompletas; as já
+  gravadas entram no arquivo de saída iguais às salvas, na ordem
+  do card. O ganho cresce ao longo do evento: no começo raspa
+  tudo (nada salvo), no fim raspa só a última luta. O casamento é
+  pelo uid do fight-details (campo "id" salvo junto); entradas
+  antigas sem "id" são raspadas de novo uma vez só, e o dedupe por
+  dupla de lutadores evita duplicar no arquivo.
 - Gate barato ANTES do Playwright: consulta o scoreboard da ESPN e
   só raspa se houver pelo menos uma luta encerrada a mais do que o
   arquivo já tem (sem luta nova, sai com código 0 sem fazer nada).
@@ -85,8 +94,11 @@ def gate_allows(day):
 
 
 def pick_fight(f):
-    """Só os campos que o Ao Vivo mostra — nada de id interno a mais."""
+    """Só os campos que o Ao Vivo mostra — nada de id interno a mais,
+    salvo o "id" (uid do fight-details), que o modo incremental usa
+    para casar a luta salva com a URL sem precisar raspá-la."""
     return {
+        "id": f.get("id", ""),
         "a_id": f["a"]["id"],
         "b_id": f["b"]["id"],
         "a_name": f["a"]["name"],
@@ -101,7 +113,60 @@ def pick_fight(f):
     }
 
 
-def find_today_event(upcoming, day, event_id=None):
+def fight_complete(f):
+    """Stats completos? totals com Sig. str. dos dois lados."""
+    t = (f or {}).get("totals") or {}
+    a, b = t.get("a") or {}, t.get("b") or {}
+    return bool(a.get("Sig. str.") and b.get("Sig. str."))
+
+
+def merge_saved(urls, saved_fights):
+    """Divide o card em (reaproveitar, raspar).
+
+    Casa por uid do fight-details (campo "id" da luta salva).
+    Entradas antigas sem "id" não casam e voltam para a fila —
+    são raspadas de novo uma vez só; o dedupe por dupla de
+    lutadores na montagem do arquivo evita duplicar.
+    Devolve (reuse, todo): reuse na ordem do card, todo = URLs
+    a raspar. As reaproveitadas entram no arquivo final iguais
+    às gravadas, sem tocar na rede.
+    """
+    by_id = {}
+    for f in saved_fights or []:
+        if f.get("id"):
+            by_id[f["id"]] = f
+    reuse, todo = [], []
+    for u in urls:
+        f = by_id.get(scraper.uid(u))
+        if f is not None and fight_complete(f):
+            reuse.append(f)
+        else:
+            todo.append(u)
+    return reuse, todo
+
+
+def assemble_fights(urls, reuse, fresh, saved_fights, eid, saved_eid):
+    """Arquivo final na ordem do card: salvas reaproveitadas + novas.
+    Sobras salvas do MESMO evento fora do card atual entram no fim,
+    sem duplicar por dupla de lutadores (luta incompleta que ficou
+    sem tempo nesta rodada, por exemplo)."""
+    reuse_by_id = {f["id"]: f for f in reuse if f.get("id")}
+    fresh_by_id = {f["id"]: f for f in fresh if f.get("id")}
+    fights = []
+    for u in urls:
+        uid = scraper.uid(u)
+        if uid in reuse_by_id:
+            fights.append(reuse_by_id[uid])
+        elif uid in fresh_by_id:
+            fights.append(fresh_by_id[uid])
+    if saved_eid == eid:
+        seen = {frozenset((f.get("a_id"), f.get("b_id"))) for f in fights}
+        for f in saved_fights or []:
+            key = frozenset((f.get("a_id"), f.get("b_id")))
+            if key not in seen:
+                fights.append(f)
+                seen.add(key)
+    return fights
     events = (upcoming or {}).get("events", [])
     if event_id:
         for e in events:
@@ -184,8 +249,14 @@ def main():
         return 0
     print(f"{len(urls)} lutas no card.")
 
-    fights = []
-    for i, u in enumerate(urls):
+    # Incremental: pula as lutas que já têm stats completos gravados.
+    saved = scraper.load(OUT_NAME, None)
+    saved_fights = saved.get("fights", []) if isinstance(saved, dict) else []
+    reuse, todo = merge_saved(urls, saved_fights)
+    print(f"Incremental: {len(reuse)} luta(s) já com stats completos, raspando {len(todo)}/{len(urls)}.")
+
+    fresh = []
+    for i, u in enumerate(todo):
         if not has_time():
             print("Tempo esgotado; o restante continua na próxima rodada.")
             break
@@ -195,7 +266,12 @@ def main():
             print(f"ERRO na luta {i} ({u}): {ex}")
             continue
         if f:
-            fights.append(pick_fight(f))
+            fresh.append(pick_fight(f))
+    print(f"{len(fresh)}/{len(todo)} lutas novas com resultado no UFCStats.")
+
+    # Arquivo final na ordem do card: salvas reaproveitadas + novas.
+    fights = assemble_fights(urls, reuse, fresh, saved_fights, eid,
+                             saved.get("event_id") if isinstance(saved, dict) else None)
     print(f"{len(fights)}/{len(urls)} lutas com resultado no UFCStats.")
 
     if not fights:
