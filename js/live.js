@@ -45,7 +45,7 @@
  * Placar do usuário: liveProbFromScorecard() — ver o comentário da
  * fórmula lá embaixo. É só o placar dele, nunca o modelo nem oficial.
  */
-import { NRM, S, T, esc, mid } from './state.js';
+import { NRM, S, T, esc, lb, mid, num } from './state.js';
 import { ensureFighterDetail } from './data.js';
 
 export const ESPN_SCOREBOARD = 'https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard';
@@ -193,6 +193,115 @@ export const slotKey = (e, f) => `${e.id}:${mid(f.a.id)}:${mid(f.b.id)}`;
 
 export const liveCompFor = i => liveMap.get(i) || null;
 
+/* Stats DA LUTA no UFCStats — só para lutas encerradas.
+ * Limite real da fonte: o scoreboard da ESPN para MMA NÃO traz
+ * estatísticas da luta (competitors[].statistics é [] e o summary
+ * dá 404) e o play-by-play dela (details[]) só diz o tipo do
+ * evento, sem dizer quem fez e sem golpes — por isso NÃO usamos
+ * details[] para stats. O UFCStats já tem KD/STR/TD/SUB por luta
+ * minutos após ela acabar (é a fonte do scraper do app), mas o
+ * site exige JavaScript/prova de trabalho e não libera CORS — o
+ * app não consegue buscar de lá direto. O que funciona é abrir a
+ * página numa aba nova: o id do evento no app JÁ É o slug do
+ * UFCStats (scraper.py upcoming(): e["id"] = uid(href) da página
+ * de eventos futuros), então o link é
+ * https://ufcstats.com/event-details/{e.id}. Os stats completos
+ * DENTRO do app (totals/sig/por round, botão Estatísticas do
+ * evento passado) só entram quando o workflow "Atualizar base UFC"
+ * roda (1x/dia às 9h UTC, ou manual em Actions > Run workflow). */
+export function liveFightStatsLinkHtml(e) {
+  if (!e?.id) return '';
+  return `<div class="live-ufcstats"><a href="https://ufcstats.com/event-details/${esc(e.id)}" target="_blank" rel="noopener">${esc(T('Fight stats on UFCStats', 'Stats da luta no UFCStats'))} ↗</a></div>`;
+}
+
+/* ---------- Stats da luta vindos do workflow suplementar ----------
+ * O workflow .github/workflows/atualizar-ao-vivo.yml raspa SÓ o
+ * evento de hoje no UFCStats a cada 10 min aos sábados e salva
+ * data/live_stats.json — pequeno, separado, SEM tocar em
+ * fights.json e sem rodar analytics. O Ao Vivo lê esse arquivo no
+ * mesmo refresh de 30 s do placar da ESPN (network-first para
+ * /data/ no sw.js, então o arquivo chega fresco; 404/falha é
+ * silenciosa e nada aparece). Casamento por ID DE LUTADOR (os ids
+ * do upcoming.json JÁ SÃO os slugs do UFCStats), nunca por posição
+ * no card e nunca por nome — o UFCStats publica a luta minutos
+ * após ela acabar, então só há dados para lutas encerradas; sem
+ * dados, o bloco não existe (nem vazio, sem buraco no layout).
+ * Os valores vêm crus como no fights.json ("31 of 40") e num()
+ * extrai o número para a barra — mesmo visual dos statRows. */
+export const LIVE_STATS_URL = 'data/live_stats.json';
+
+let liveStatsData = null;
+let liveStatsMap = new Map();  // índice da luta no card -> stats em ordem do app
+
+export const liveStatsState = () => ({eventId: liveStatsData?.event_id || null, updated: liveStatsData?.updated || null, fights: liveStatsMap.size});
+
+/* Normaliza uma luta do live_stats.json para a ordem A/B do app:
+   o UFCStats lista os lutadores na ordem da página, que pode ser a
+   inversa da do card — se a_id for o lutador B do app, troca os
+   lados de totals/sig/rounds. Retorna null sem casamento. */
+export function matchLiveStats(e, data) {
+  const out = new Map();
+  if (!e || !data || data.event_id !== e.id || !Array.isArray(data.fights)) return out;
+  e.fights.forEach((f, i) => {
+    const ia = mid(f.a.id), ib = mid(f.b.id);
+    const hit = data.fights.find(x => (x.a_id === ia && x.b_id === ib) || (x.a_id === ib && x.b_id === ia));
+    if (!hit) return;
+    const flip = hit.a_id !== ia;
+    const side = o => flip && o ? {a: o.b, b: o.a} : o;
+    out.set(i, {res: flip ? (hit.res === 'a' ? 'b' : hit.res === 'b' ? 'a' : hit.res) : hit.res,
+      method: hit.method || '', round: hit.round || '', time: hit.time || '',
+      totals: side(hit.totals), sig: side(hit.sig),
+      rounds: hit.rounds ? {totals: (hit.rounds.totals || []).map(side), sig: (hit.rounds.sig || []).map(side)} : null});
+  });
+  return out;
+}
+
+export const liveStatsForFight = i => liveStatsMap.get(i) || null;
+
+/* Bloco "Stats da luta" — KD / golpes significativos / quedas /
+   finalizações tentadas, no mesmo visual dos statRows (valor dos
+   dois lados + barra). Sem stats, string vazia. */
+export function liveStatsHtmlFor(i) {
+  const st = liveStatsMap.get(i);
+  if (!st?.totals) return '';
+  const tone = s => st.res === 'draw' || st.res === 'nc' ? 'var(--mu)' : st.res === s ? 'var(--win)' : 'var(--loss)';
+  const row = (k, a, b) => {
+    if (a === undefined || b === undefined) return '';
+    const x = num(a), y = num(b), t = x + y || 1;
+    return `<div class="sr"><span>${esc(a)}</span><span class="lb">${esc(lb(k))}</span><span>${esc(b)}</span><div class="bar"><i style="--w:${x / t * 100}%;--c:${tone('a')}"></i><i style="--w:${y / t * 100}%;--c:${tone('b')}"></i></div></div>`;
+  };
+  let h = '';
+  for (const k of ['KD', 'Sig. str.', 'Td', 'Sub. att']) h += row(k, st.totals.a?.[k], st.totals.b?.[k]);
+  if (!h) return '';
+  const when = liveStatsData?.updated ? new Date(liveStatsData.updated) : null;
+  const whenTxt = when && !isNaN(when) ? when.toLocaleTimeString(S.pt ? 'pt-BR' : 'en-US', {hour: '2-digit', minute: '2-digit'}) : '';
+  return `<div class="live-stats"><p class="live-stats-head"><b>${esc(T('Fight stats', 'Stats da luta'))}</b> <span class="mu sm">UFCStats${whenTxt ? ` · ${esc(whenTxt)}` : ''}</span></p>${h}</div>`;
+}
+
+/* Pinta só os slots [data-live-stats], in-place — nunca
+   re-renderiza a tela, nunca toca no scorecard. */
+export function paintLiveStats(e) {
+  if (typeof document === 'undefined' || !e) return;
+  e.fights.forEach((f, i) => {
+    const slot = document.querySelector(`[data-live-stats="${slotKey(e, f)}"]`);
+    if (slot) slot.innerHTML = liveStatsHtmlFor(i);
+  });
+}
+
+async function fetchLiveStats() {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), LIVE_TIMEOUT_MS);
+  try {
+    const r = await globalThis.fetch(LIVE_STATS_URL, {cache: 'no-cache', signal: ctrl.signal});
+    clearTimeout(id);
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    clearTimeout(id);
+    return null;
+  }
+}
+
 export function liveSlotHtml(e, f, i) {
   const s = liveStatusFor(f, liveMap.get(i));
   if (!s) return `<div class="live-head wait"><span>${esc(T('Fetching live results…', 'Buscando resultado ao vivo…'))}</span></div>`;
@@ -202,7 +311,8 @@ export function liveSlotHtml(e, f, i) {
   if (s.state === 'post') {
     return `<div class="live-head done"><b>${esc(T('Finished', 'Encerrada'))}</b>${s.winner ? `<span class="live-winner">${esc(T('Winner', 'Venceu'))} <b>${esc(s.winner)}</b></span>` : ''}</div>`
       + (s.scores ? `<div class="live-judges">${esc(T('Judges', 'Juízes'))} · ${s.scores.map(x => esc(x)).join(' · ')}</div>`
-        : `<div class="live-judges">${esc(s.method)}</div>`);
+        : `<div class="live-judges">${esc(s.method)}</div>`)
+      + liveFightStatsLinkHtml(e);
   }
   return `<div class="live-head wait"><span>${esc(s.label)}</span></div>`;
 }
@@ -243,12 +353,17 @@ async function fetchLive(dateStr) {
    os selos anteriores e o scorecard intactos. */
 export async function refreshLive(e) {
   if (!e) return false;
-  const comps = await fetchLive(e.date);
-  if (!comps) { liveError = true; paintLive(e); return false; }
+  const [comps, stats] = await Promise.all([fetchLive(e.date), fetchLiveStats()]);
+  if (stats) { // 404/erro mantém os stats anteriores; evento diferente zera o mapa
+    liveStatsData = stats;
+    liveStatsMap = matchLiveStats(e, stats);
+  }
+  if (!comps) { liveError = true; paintLive(e); paintLiveStats(e); return false; }
   liveError = false;
   liveUpdatedAt = new Date();
   liveMap = matchLiveFights(e.fights, comps);
   paintLive(e);
+  paintLiveStats(e);
   preloadLiveDetails(e);
   // Card encerrado: não há mais o que atualizar.
   if (e.fights.every((f, i) => liveStatusFor(f, liveMap.get(i))?.state === 'post')) stopLivePolling();
