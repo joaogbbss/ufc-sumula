@@ -80,7 +80,10 @@ export function userScoreHtml(e, f, i, ia, ib, k, pr) {
    luta, com a probabilidade dos modelos e o scorecard round a round.
    Ao Vivo de verdade (js/live.js): o selo de status de cada luta traz o
    resultado oficial da ESPN (polling de 30 s só com a tela aberta) —
-   o scorecard manual e as probabilidades não mudam. */
+   o scorecard manual e as probabilidades não mudam. O "★ Stats" no meio
+   da barra é só o rótulo do melhor modelo (pr.best), não um botão: o
+   botão "Estatísticas" do card é um link separado para #/xray/<a>/<b>
+   (Raio-X dos dois lutadores no Simulador). */
 export function vAoVivo() {
   const e = S.up[0];
   if (!e) return M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="empty">${T('No upcoming events yet.', 'Ainda não há eventos futuros.')}</p>`);
@@ -88,7 +91,7 @@ export function vAoVivo() {
     const ia = mid(f.a.id), ib = mid(f.b.id), k = `${e.id}:${ia}:${ib}`, pr = probs(ia, ib), pb = pr ? pbest(pr) : 0;
     return `<div class="card fight"><div class="live-slot" data-live="${slotKey(e, f)}">${liveSlotHtml(e, f, i)}</div><div class="fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
     ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : `<p class="mu sm">${T('no rating yet', 'sem nota ainda')}</p>`}
-    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}</div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
+    <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}<a class="btn sm" href="#/xray/${ia}/${ib}">${T('Stats', 'Estatísticas')}</a></div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
   }).join('');
   M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="mu sm">${esc(e.name)} · ${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${T('score each round as the fight happens; the card is saved on this device', 'pontue cada round enquanto a luta acontece; o placar fica salvo neste aparelho')}</p><p id="live-meta">${liveMetaHtml()}</p><p><button class="btn sm" data-live-refresh>${T('Refresh now', 'Atualizar agora')}</button></p>${rows}<div class="acts"><a class="btn" href="#/central/eventos">${T('Full upcoming card', 'Card completo dos próximos eventos')}</a></div>`);
   $('#m').onclick = ev => {
