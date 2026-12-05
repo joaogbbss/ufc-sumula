@@ -193,6 +193,81 @@ export const slotKey = (e, f) => `${e.id}:${mid(f.a.id)}:${mid(f.b.id)}`;
 
 export const liveCompFor = i => liveMap.get(i) || null;
 
+/* ---------- Foco na luta atual (estilo Tapology) ----------
+ * Em dia de evento, a tela abre destacando SÓ a luta atual — a que
+ * está ao vivo ('in'); sem nenhuma ao vivo, a próxima a acontecer
+ * (a 'pre' de maior índice: o card do app vai da luta principal à
+ * primeira, e as lutas acontecem da última à primeira); com todas
+ * encerradas, a luta principal (a última a terminar). As demais
+ * lutas ficam ESCONDIDAS (classe CSS, display:none) atrás do botão
+ * "Ver card completo" — os nós continuam existindo, então o
+ * paintLive, o scorecard e o slot de stats continuam funcionando.
+ * Em dia sem evento hoje, sem foco: card completo, como antes.
+ * O foco acompanha o polling: a cada paintLive() ele é reaplicado,
+ * então quando a luta em destaque termina e outra começa, a tela
+ * troca sozinha para a nova luta ao vivo — salvo se o usuário
+ * expandiu o card completo (aí fica expandido). O estado expandido
+ * é da tela (módulo), não da luta: sobrevive ao re-render do
+ * scorecard e zera quando o evento muda. */
+export const liveTodayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/* Índice da luta em destaque, ou -1 sem dados da ESPN ainda (map
+   vazio) ou sem lutas. `map` é o mapa índice -> competition da ESPN
+   (o interno liveMap por padrão — testável passando um mapa). */
+export function liveFocusIndex(e, map = liveMap) {
+  if (!e?.fights?.length) return -1;
+  let nextPre = -1, known = false;
+  for (let i = 0; i < e.fights.length; i++) {
+    const st = liveStatusFor(e.fights[i], map.get(i))?.state;
+    if (st) known = true;
+    if (st === 'in') return i;
+    if (st === 'pre') nextPre = i;
+  }
+  if (!known) return -1;
+  if (nextPre >= 0) return nextPre;
+  return 0; // todas encerradas -> luta principal
+}
+
+let liveFocusEventId = null;
+let liveFocusExpanded = false;
+
+export const isLiveFocusExpanded = () => liveFocusExpanded;
+
+/* Texto do botão de expandir/recolher o card. */
+export function liveFocusToggleText(e) {
+  const n = e?.fights?.length || 0;
+  return liveFocusExpanded
+    ? T('Collapse card', 'Recolher card')
+    : `${T('Show full card', 'Ver card completo')} (${n} ${T('fights', 'lutas')})`;
+}
+
+/* Esconde (display:none) os cards fora do foco e ajusta o botão de
+   expandir. Não remove nós, não toca no scorecard, não mexe no
+   polling. Chamada no fim de paintLive() — a cada ciclo de 30 s. */
+export function applyLiveFocus(e) {
+  if (typeof document === 'undefined' || !e) return;
+  if (liveFocusEventId !== e.id) { liveFocusEventId = e.id; liveFocusExpanded = false; }
+  const cards = document.querySelectorAll('#m .card.fight');
+  if (!cards.length) return;
+  const focus = liveFocusIndex(e);
+  const collapse = e.date === liveTodayStr() && !liveFocusExpanded && focus >= 0 && cards.length > 1;
+  cards.forEach((c, i) => c.classList.toggle('live-hidden', collapse && i !== focus));
+  const btn = document.querySelector('[data-live-toggle]');
+  if (btn) {
+    const showBtn = collapse || liveFocusExpanded;
+    if (btn.parentElement) btn.parentElement.classList.toggle('live-hidden', !showBtn);
+    if (showBtn) btn.textContent = liveFocusToggleText(e);
+  }
+}
+
+/* Inverte expandir/recolher (só DOM, sem re-render — o placar e o
+   polling ficam intactos) e devolve o novo estado. */
+export function toggleLiveFocus(e) {
+  liveFocusExpanded = !liveFocusExpanded;
+  applyLiveFocus(e);
+  return liveFocusExpanded;
+}
+
 /* Stats DA LUTA no UFCStats — só para lutas encerradas.
  * Limite real da fonte: o scoreboard da ESPN para MMA NÃO traz
  * estatísticas da luta (competitors[].statistics é [] e o summary
@@ -333,6 +408,7 @@ export function paintLive(e) {
   });
   const meta = document.getElementById('live-meta');
   if (meta) meta.innerHTML = liveMetaHtml();
+  applyLiveFocus(e);
 }
 
 async function fetchLive(dateStr) {
