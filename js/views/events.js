@@ -3,7 +3,7 @@ import { $, M, S, T, av, empty, esc, fmt, lb, mid, name, num, saveMe } from '../
 import { ensureFightDetail } from '../data.js';
 import { pbest, pc, probs, lastName, rdTot } from '../models.js';
 import { drawUp, scoreCtl, upRound, upxToggle } from '../ui.js';
-import { liveCompFor, liveMetaHtml, liveProbFromScorecard, liveSlotHtml, liveStatusFor, paintLive, paintLiveStats, preloadLiveDetails, refreshLive, slotKey, startLivePolling } from '../live.js';
+import { liveCompFor, liveFocusIndex, liveFocusToggleText, liveMetaHtml, liveProbFromScorecard, liveSlotHtml, liveStatusFor, liveTodayStr, paintLive, paintLiveStats, preloadLiveDetails, refreshLive, slotKey, startLivePolling, toggleLiveFocus } from '../live.js';
 
 export const fmtOdd = o => o == null ? '' : (o > 0 ? '+' + o : String(o));
 
@@ -80,21 +80,30 @@ export function userScoreHtml(e, f, i, ia, ib, k, pr) {
    luta, com a probabilidade dos modelos e o scorecard round a round.
    Ao Vivo de verdade (js/live.js): o selo de status de cada luta traz o
    resultado oficial da ESPN (polling de 30 s só com a tela aberta) —
-   o scorecard manual e as probabilidades não mudam. O "★ Stats" no meio
-   da barra é só o rótulo do melhor modelo (pr.best), não um botão: o
-   botão "Estatísticas" do card é um link separado para #/xray/<a>/<b>
-   (Raio-X dos dois lutadores no Simulador). */
+   o scorecard manual e as probabilidades não mudam. Em dia de evento,
+   foco estilo Tapology: só a luta atual em destaque (ao vivo, ou a
+   próxima a acontecer, ou a principal se todas terminaram); o resto
+   do card fica escondido atrás de "Ver card completo" (os nós
+   continuam existindo — o polling e o scorecard não param). O botão
+   "Atualizar agora" existe no topo E fixo no canto inferior esquerdo
+   (o "↑" fica no direito) — os dois chamam refreshLive(e), sem
+   re-renderizar e sem apagar o placar. */
 export function vAoVivo() {
   const e = S.up[0];
   if (!e) return M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="empty">${T('No upcoming events yet.', 'Ainda não há eventos futuros.')}</p>`);
+  const isDay = e.date === liveTodayStr();
+  const focus = isDay ? liveFocusIndex(e) : -1;
   const rows = e.fights.map((f, i) => {
     const ia = mid(f.a.id), ib = mid(f.b.id), k = `${e.id}:${ia}:${ib}`, pr = probs(ia, ib), pb = pr ? pbest(pr) : 0;
-    return `<div class="card fight"><div class="live-slot" data-live="${slotKey(e, f)}">${liveSlotHtml(e, f, i)}</div><div class="fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
+    const hidden = isDay && focus >= 0 && e.fights.length > 1 && i !== focus;
+    return `<div class="card fight${hidden ? ' live-hidden' : ''}"><div class="live-slot" data-live="${slotKey(e, f)}">${liveSlotHtml(e, f, i)}</div><div class="fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
     ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : `<p class="mu sm">${T('no rating yet', 'sem nota ainda')}</p>`}
     <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}<a class="btn sm" href="#/xray/${ia}/${ib}">${T('Stats', 'Estatísticas')}</a></div><div class="live-stats-slot" data-live-stats="${slotKey(e, f)}"></div>${scoreCtl(e, f, i, ia, ib, k)}${userScoreHtml(e, f, i, ia, ib, k, pr)}</div>`;
   }).join('');
-  M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="mu sm">${esc(e.name)} · ${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${T('score each round as the fight happens; the card is saved on this device', 'pontue cada round enquanto a luta acontece; o placar fica salvo neste aparelho')}</p><p id="live-meta">${liveMetaHtml()}</p><p><button class="btn sm" data-live-refresh>${T('Refresh now', 'Atualizar agora')}</button></p>${rows}<div class="acts"><a class="btn" href="#/central/eventos">${T('Full upcoming card', 'Card completo dos próximos eventos')}</a></div>`);
+  M(`<h1>${T('Live probabilities', 'Probabilidade ao vivo')}</h1><p class="mu sm">${esc(e.name)} · ${fmt(e.date)}${e.location ? ', ' + esc(e.location) : ''} · ${T('score each round as the fight happens; the card is saved on this device', 'pontue cada round enquanto a luta acontece; o placar fica salvo neste aparelho')}</p><p id="live-meta">${liveMetaHtml()}</p><p><button class="btn sm" data-live-refresh>${T('Refresh now', 'Atualizar agora')}</button></p>${isDay && e.fights.length > 1 ? `<p style="margin:.2rem 0"><button class="btn sm" data-live-toggle>${esc(liveFocusToggleText(e))}</button></p>` : ''}${rows}<button class="btn live-refresh-fab" data-live-refresh>↻ ${esc(T('Refresh now', 'Atualizar agora'))}</button><div class="acts"><a class="btn" href="#/central/eventos">${T('Full upcoming card', 'Card completo dos próximos eventos')}</a></div>`);
   $('#m').onclick = ev => {
+    const tg = ev.target.closest('[data-live-toggle]');
+    if (tg) { toggleLiveFocus(e); return; }
     const rf = ev.target.closest('[data-live-refresh]');
     if (rf) { refreshLive(e); return; }
     const rd = ev.target.closest('[data-rd]');
