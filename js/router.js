@@ -6,6 +6,7 @@
    canônicos e não precisam de redirecionamento. */
 import { $, S, T } from './state.js';
 import { closeAll, icoOf } from './ui.js';
+import { stopLivePolling } from './live.js';
 import { vAoVivo, vEvent, vEvents, vPrevisoes } from './views/events.js';
 import { vFighter, vFighters } from './views/fighters.js';
 import { vHome } from './views/home.js';
@@ -122,6 +123,9 @@ const VIEWS = {
 const SUB_ACTIVE = { event: 'central/eventos', fighter: 'lutadores' };
 
 export function route() {
+  // Ao Vivo (ESPN): o polling só roda com a tela #/central/ao-vivo aberta.
+  // Ao trocar de rota ele para aqui; a própria vAoVivo() religa ao renderizar.
+  stopLivePolling();
   let segs = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (!segs.length) { history.replaceState(null, '', '#/central'); segs = ['central']; }
   const canon = resolveLegacy(segs);
