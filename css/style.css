@@ -314,6 +314,7 @@ h2.xh{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .8rem}h1 .xbar{ma
 .live-winner{font-weight:600;color:var(--tx)}
 .live-winner b{color:var(--gd2)}
 .live-judges{margin-top:.25rem;font:600 .8rem var(--b);color:var(--mu)}
+.live-check{margin-top:.3rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 .live-judges b{color:var(--tx)}
 .live-ufcstats{margin-top:.3rem;font:600 .8rem var(--b)}
 .live-ufcstats a{color:var(--gd2);text-decoration:underline}
