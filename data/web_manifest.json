@@ -1,6 +1,6 @@
 {
  "v": 1,
- "generated": "2026-12-07T22:58:53Z",
+ "generated": "2026-12-08T21:26:42Z",
  "n_fights": 9035,
  "n_events": 800,
  "years": [
@@ -248,17 +248,17 @@
  "files": {
   "fights_index.json": {
    "bytes": 3796967,
-   "sha256": "ed0788619e749feba6a2315021edb62486b2ec772a5f85c6c7dc2708559ac081",
+   "sha256": "3a74b1b519e65d0949a1c5547acfdef56a59921dd5d0833bceae2b2f8fb2e7f1",
    "n_fights": 9035
   },
   "model_features.json": {
    "bytes": 438373,
-   "sha256": "83fd468ebb427eea120dcda909f3208bb9d90266fd0ca53855413662e6538cf0",
+   "sha256": "89f7f49253e96d28aa62ad6d3ba27c8a93c8c71baaf19f5ac94276424e5cba3a",
    "n_fights": 9035
   },
   "lab_aggregates.json": {
    "bytes": 87061,
-   "sha256": "93cf8f7da6f583023c07b41e0247a10e3f672d4e8b528b36d974ebe408ddda5a",
+   "sha256": "acfea4b36130ba502b9e452331b0bfdd74a26d391a4b66fc64fbee99f9e1a1c1",
    "judge_pool": 4091
   }
  }
