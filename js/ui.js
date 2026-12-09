@@ -48,7 +48,7 @@ export function upEvent(e, idx, body, tm) {
 export function picksSpec(e) {
   const P = v => v == null ? '—' : pc(v);
   const rows = e.fights.map(f => {
-    const ia = mid(f.a.id), ib = mid(f.b.id), L = S.me.log[`${e.id}:${ia}:${ib}`], pr = probs(ia, ib), m = pr || (L && L.pE != null ? {pE: L.pE, pW: L.pW, pS: L.pS, pB: L.pB} : null);
+    const ia = mid(f.a.id), ib = mid(f.b.id), L = S.me.log[`${e.id}:${ia}:${ib}`], pr = probs(ia, ib, f.div), m = pr || (L && L.pE != null ? {pE: L.pE, pW: L.pW, pS: L.pS, pB: L.pB} : null);
     return [`${lastName(f.a.name)} x ${lastName(f.b.name)}`, L && L.pick ? lastName(L.pick === 'a' ? f.a.name : f.b.name) : '—', m ? P(m.pE) : '—', m ? P(m.pW) : '—', m ? P(m.pS) : '—', m ? P(m.pB) : '—'];
   });
   const n = rows.filter(r => r[1] !== '—').length;
@@ -116,6 +116,7 @@ export function upAlerts(e, f, ia, ib) {
 export function drawUp() {
   const el = $('#up');
   if (!el) return;
+  if (S.cdj === undefined) { S.cdj = null; ensureCards().then(() => { if ($('#up')) drawUp(); }).catch(() => {}); }
   const today = new Date().toISOString().slice(0, 10);
   let dirty = false;
   if (!S.upOpen) S.upOpen = {};
@@ -124,20 +125,21 @@ export function drawUp() {
   const E = getE('ALL'), cut = new Date(Date.now() - 2 * YR).toISOString().slice(0, 10), act = E.rows.filter(x => x.last >= cut).map(x => x.cur).sort((a, b) => a - b);
   const pct = c => { let lo = 0, hi = act.length; while (lo < hi) { const m = (lo + hi) >> 1; act[m] < c ? lo = m + 1 : hi = m; } return act.length ? lo / act.length : .5; };
   el.innerHTML = S.up.map((e, idx) => { const tm = {pk: 0, best: '', bs: -1}; XEXP.reg('ev:' + e.id, () => picksSpec(e)); const body = e.fights.map((f, i) => {
-    const ia = mid(f.a.id), ib = mid(f.b.id), k = `${e.id}:${ia}:${ib}`, pr = probs(ia, ib);
+    const ia = mid(f.a.id), ib = mid(f.b.id), k = `${e.id}:${ia}:${ib}`, pr = probs(ia, ib, f.div);
     let L = S.me.log[k];
-    if (pr && today <= e.date && !(L && L.t)) {
-      L = S.me.log[k] = {...(L || {}), t:Date.now(), date:e.date, a:ia, b:ib, pE:pr.pE, pW:pr.pW, pS:pr.pS, pB:pr.pB, best:pr.best};
+    const staleLog = L && (L.ver !== 2 || L.pE <= 0.005 || L.pE >= 0.995 || L.pS <= 0.005 || L.pS >= 0.995);
+    if (pr && today <= e.date && (!(L && L.t) || staleLog)) {
+      L = S.me.log[k] = {...(L || {}), ver: 2, t: L?.t || Date.now(), date:e.date, a:ia, b:ib, pE:pr.pE, pW:pr.pW, pS:pr.pS, pB:pr.pB, best:pr.best};
       dirty = true;
     }
     const pk = L?.pick, pb = pr ? pbest(pr) : 0;
     if (pk) tm.pk++;
-    if (pr) {   /* luta mais aguardada: equilíbrio da previsão + nível dos dois (percentil da nota WHR entre os ativos) */
+    if (pr && !pr.prov) {   /* luta mais aguardada: equilíbrio da previsão + nível dos dois (percentil da nota WHR entre os ativos) */
       const ca = E.RM.get(ia)?.cur, cb = E.RM.get(ib)?.cur, sc = (1 - Math.abs(2 * pb - 1)) + ((ca != null ? pct(ca) : .4) + (cb != null ? pct(cb) : .4)) / 2;
       if (sc > tm.bs) { tm.bs = sc; tm.best = `${lastName(f.a.name)} x ${lastName(f.b.name)}`; }
     }
     return `<div class="card fight${S.upX.has(k) ? ' open' : ''}"><div class="fx up-fx"><a class="fa" href="#/fighter/${ia}">${av(ia, f.a.name, 'sm')}<span>${esc(f.a.name)}</span></a><span class="ring"><span>VS</span></span><a class="fa" href="#/fighter/${ib}"><span>${esc(f.b.name)}</span>${av(ib, f.b.name, 'sm')}</a></div>
-    ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : ''}
+    ${pr ? `<div class="fav" role="img" aria-label="${pc(pb)} / ${pc(1 - pb)}"><i style="width:${(pb * 100).toFixed(1)}%"></i></div><div class="fvl"><b style="color:var(--gd)">${pc(pb)}</b><span class="mu">★ ${pr.best}${pr.prov ? ` · ${T('debut est.', 'est. estreante')}` : ''}</span><b style="color:var(--cb)">${pc(1 - pb)}</b></div>` : ''}
     <div class="fi"><span>${esc(f.div)}</span>${f.title ? `<span class="tag">${T('Title', 'Cinturão')}</span>` : ''}${pr ? `<span>Elo ${pc(pr.pE)} · WHR ${pc(pr.pW)} · ${T('Stats', 'Estat.')} ${pc(pr.pS)}</span>` : `<span>${T('no rating yet', 'sem nota ainda')}</span>`}</div>${upAlerts(e, f, ia, ib)}
     <div class="fa2"><button class="pk${S.upX.has(k) ? ' on' : ''}" data-upx="${k}">🔍 ${T('X-Ray', 'Raio-X')}</button><span class="pickbox"><span class="mu sm">${T('Pick', 'Palpite')}:</span><button class="pk${pk === 'a' ? ' on' : ''}" data-pick="${k}:a">${esc(lastName(f.a.name))}</button><button class="pk${pk === 'b' ? ' on' : ''}" data-pick="${k}:b">${esc(lastName(f.b.name))}</button></span></div><div class="st" id="upx-${e.id}-${ia}-${ib}">${S.upX.has(k) ? upxHtml(e, f, i, ia, ib, k, pr, pb) : ''}</div></div>`;
   }).join(''); return upEvent(e, idx, body, tm); }).join('');

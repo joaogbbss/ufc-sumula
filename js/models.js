@@ -531,21 +531,48 @@ export const STD = ['Strawweight', 'Flyweight', 'Bantamweight', 'Featherweight',
 
 export const lastName = n => String(n || '').trim().split(/\s+/).pop();
 
-export function probs(ia, ib) {
+export function debutPrior(id, boutDiv) {
+  const est = S.cdj?.est?.[id];
+  let elo0 = est && typeof est[4] === 'number' ? est[4] : null;
+  if (elo0 == null) {
+    const rec = String(S.F.get(id)?.record || '').match(/(\d+)-(\d+)/);
+    const w = rec ? +rec[1] : 0, l = rec ? +rec[2] : 0;
+    const wr = (w + 3) / (w + l + 5);
+    elo0 = Math.max(1425, Math.min(1525, 1455 + 65 * (wr - 0.5) + Math.min(20, Math.log(1 + w + l) * 7)));
+  }
+  const pd = physDecay(id);
+  return {
+    rt: {mu: (elo0 - 1500) / U - pd.pen / U, v: 0.85, pd, prov: true},
+    st: {elo: elo0, n: 0, last: 0, rec: [], min: 0, sl: 0, al: 0, td: 0, div: boutDiv || divOf(id, false) || ''}
+  };
+}
+
+export function probs(ia, ib, boutDiv) {
   const R = lab();
   if (!R || R.none) return null;
-  const E = getE('ALL'), a = rt(ia, E, 'cur'), b = rt(ib, E, 'cur'), st = pre().st, A = st.get(ia), B = st.get(ib);
-  if (!a || !b || !A || !B) return null;
-  const md = massDelta(ia, ib), pdA = physDecay(ia), pdB = physDecay(ib), physNet = (pdB.pen - pdA.pen) + md.pts;
+  if (!S.F.has(ia) && !S.F.has(ib)) return null;
+  const E = getE('ALL'), st = pre().st;
+  let a = rt(ia, E, 'cur'), b = rt(ib, E, 'cur'), A = st.get(ia), B = st.get(ib);
+  const prov = !a || !b || !A || !B;
+  if (!a || !A) { const dA = debutPrior(ia, boutDiv); a = a || dA.rt; A = A || dA.st; }
+  if (!b || !B) { const dB = debutPrior(ib, boutDiv); b = b || dB.rt; B = B || dB.st; }
+  const sameDiv = boutDiv && !NONSTD.has(boutDiv);
+  const md = sameDiv ? {wA: DIV_LBS[boutDiv] || lbsOf(ia), wB: DIV_LBS[boutDiv] || lbsOf(ib), diffLbs: 0, diffKg: 0, pts: 0, mu: 0} : massDelta(ia, ib);
+  const pdA = physDecay(ia), pdB = physDecay(ib);
   const t = new Date().toISOString().slice(0, 10), fa = feat(A, ia, t), fb = feat(B, ib, t);
   const x = fa.map((v, i) => v == null || fb[i] == null ? 0 : v - fb[i]), s2 = a.v + b.v;
-  // physNet está em pontos de Elo, mas x[0] está em unidades de 400 pontos
-  // (feat() devolve (elo-1500)/400). Sem o /400, um phys_pen de ~30 virava
-  // ~10.000 pontos de Elo e zerava o lutador mais velho (Adesanya x Kopylov
-  // dava Elo 0,0% / Stats 0,0%). É o mesmo /400 de analytics.py (e_eff).
-  x[0] += physNet * 0.85 / 400;
-  const pW = sg((a.mu - b.mu + md.mu) / Math.sqrt(1 + Math.PI * s2 / 8)), pS = sg(Math.log(predLR(R.mF, {x}) / (1 - predLR(R.mF, {x}) + 1e-9)) + md.mu * 0.55), pE = predLR(R.mE, {x});
-  return {pE, pW, pS, pB: (pW + pS) / 2, best: R.best};
+  // Elo puro (mE) não tem feature de idade/inatividade: recebe pd completo + md em escala /400.
+  const xE = [...x];
+  xE[0] += ((pdB.pen - pdA.pen) * 0.85 + md.pts) / 400;
+  // Stats (mF) JÁ inclui idade (x[2]) e tempo parado (x[6]), que cobrem ~110 pts iniciais;
+  // aplicamos só o excesso não-linear (veteranos 42+ / aposentadoria >24m) sem duplicar idade nem md.
+  const xS = [...x];
+  xS[0] += (Math.max(0, pdB.pen - 110) - Math.max(0, pdA.pen - 110)) * 0.65 / 400;
+  const ps0 = Math.min(1 - 1e-6, Math.max(1e-6, predLR(R.mF, {x: xS})));
+  const pW = sg((a.mu - b.mu + md.mu) / Math.sqrt(1 + Math.PI * s2 / 8));
+  const pS = sg((Math.log(ps0 / (1 - ps0)) + md.mu) / (prov ? 1.18 : 1));
+  const pE = predLR(R.mE, {x: xE});
+  return {pE, pW, pS, pB: (pW + pS) / 2, best: prov ? 'Blend' : R.best, prov};
 }
 
 export const pbest = o => ({Elo:o.pE, WHR:o.pW, Stats:o.pS, Blend:o.pB})[o.best];
