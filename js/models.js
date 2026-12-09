@@ -766,18 +766,25 @@ export function tapeExtra(A, B) {
 
 export const fmapAll = () => (S._fm && S._fm.n === S.fg.length) ? S._fm.m : (S._fm = {n: S.fg.length, m: new Map(S.fg.map(f => [f.id, f]))}).m;
 
-/* Bônus da Noite: "fight" vale para os dois; "perf"/"ko"/"sub" para o vencedor (com 2 ícones do mesmo tipo, os dois lutadores) */
-export const BONUS_USD = 50;   // mil dólares por bônus (estimativa)
+/* Bônus da Noite: até 2025 = $50k; desde 2026 (era Paramount+) = $100k em FOTN/POTN + $25k por KO/TKO/SUB fora dos prêmios principais */
+export const BONUS_USD = 100;   // padrão atual UFC ($100k desde 2026)
 
 export function bonusMap() {
   if (S._bm && S._bm.n === S.fg.length) return S._bm.m;
-  const m = new Map(), give = (id, t, fid) => { let x = m.get(id); if (!x) m.set(id, x = {fotn: 0, perf: 0, ko: 0, sub: 0, fights: new Map()}); if (t === 'fight') x.fotn++; else x[t]++; const a = x.fights.get(fid) || []; a.push(t); x.fights.set(fid, a); };
+  const m = new Map();
+  const ensure = id => { let x = m.get(id); if (!x) m.set(id, x = {fotn: 0, perf: 0, ko: 0, sub: 0, fin25: 0, usd: 0, fights: new Map()}); return x; };
+  const give = (id, t, fid, amt) => { const x = ensure(id); if (t === 'fight') x.fotn++; else x[t]++; x.usd += amt; const a = x.fights.get(fid) || []; a.push(t); x.fights.set(fid, a); };
   for (const f of S.fg) {
-    const b = f.bonus; if (!b || !b.length) continue;
+    const is2026 = (f.date || '') >= '2026-01-01', mainAmt = is2026 ? 100 : 50;
+    const b = f.bonus || [];
     const cnt = {}; for (const t of b) cnt[t] = (cnt[t] || 0) + 1;
     const ia = mid(f.a.id), ib = mid(f.b.id), win = f.res === 'a' ? ia : f.res === 'b' ? ib : null, lose = f.res === 'a' ? ib : f.res === 'b' ? ia : null;
-    if (cnt.fight) { give(ia, 'fight', f.id); give(ib, 'fight', f.id); }
-    for (const t of ['perf', 'ko', 'sub']) { const n = cnt[t] || 0; if (!n || !win) continue; give(win, t, f.id); if (n >= 2) give(lose, t, f.id); }
+    let winGotMain = false;
+    if (cnt.fight) { give(ia, 'fight', f.id, mainAmt); give(ib, 'fight', f.id, mainAmt); winGotMain = true; }
+    for (const t of ['perf', 'ko', 'sub']) { const n = cnt[t] || 0; if (!n || !win) continue; give(win, t, f.id, mainAmt); winGotMain = true; if (n >= 2) give(lose, t, f.id, mainAmt); }
+    if (is2026 && win && !winGotMain && /^(ko|tko|sub)/i.test(f.method || '')) {
+      const x = ensure(win); x.fin25++; x.usd += 25;
+    }
   }
   S._bm = {n: S.fg.length, m}; return m;
 }
@@ -785,16 +792,17 @@ export function bonusMap() {
 export const bonusTot = x => x.fotn + x.perf + x.ko + x.sub;
 
 export function bonusLine(id) {
-  const x = bonusMap().get(id); if (!x) return '';
+  const x = bonusMap().get(id); if (!x || (!bonusTot(x) && !x.fin25)) return '';
   const t = bonusTot(x), pot = x.perf + x.ko + x.sub;
-  return `<div class="card" style="padding:.8rem 1.1rem;margin-top:.6rem">💰 <b>${t} ${T('Night bonuses', 'Bônus da Noite')}</b> (${x.fotn} FOTN, ${pot} Performance/KO/Sub) · <span class="mu">~$${t * BONUS_USD}k ${T('estimated', 'estimados')}</span></div>`;
+  const finTxt = x.fin25 ? ` + ${x.fin25}× $25k Finish` : '';
+  return `<div class="card" style="padding:.8rem 1.1rem;margin-top:.6rem">💰 <b>${t} ${T('Night bonuses', 'Bônus da Noite')}</b> (${x.fotn} FOTN, ${pot} Performance/KO/Sub${finTxt}) · <span class="mu">~$${x.usd.toLocaleString('en-US')}k ${T('estimated', 'estimados')}</span></div>`;
 }
 
 export function bonusRows() {
   const nf = new Map(); for (const f of S.fg) for (const q of 'ab') { const id = mid(f[q].id); nf.set(id, (nf.get(id) || 0) + 1); }
   const rows = [];
-  for (const [id, x] of bonusMap()) { const n = nf.get(id) || 0; if (n < 5) continue; rows.push({id, n, t: bonusTot(x), fotn: x.fotn, potn: x.perf + x.ko + x.sub, ko: x.ko, sub: x.sub, perf: x.perf, nb: x.fights.size, rate: x.fights.size / n}); }
-  return rows.sort((a, b) => b.t - a.t || b.rate - a.rate);
+  for (const [id, x] of bonusMap()) { const n = nf.get(id) || 0, t = bonusTot(x); if (n < 5 || !t) continue; rows.push({id, n, t, fotn: x.fotn, potn: x.perf + x.ko + x.sub, fin25: x.fin25, usd: x.usd, ko: x.ko, sub: x.sub, perf: x.perf, nb: x.fights.size, rate: x.fights.size / n}); }
+  return rows.sort((a, b) => b.usd - a.usd || b.t - a.t || b.rate - a.rate);
 }
 
 /* País do evento x país do lutador e altitude */
