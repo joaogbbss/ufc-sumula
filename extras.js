@@ -509,6 +509,7 @@
   const VIEW = { ros: tRos, radar: tRadar, dna: tDna, mm: tMm, jg: tJg, sc: tSc, cd: tCd, sy: tSy, pp: tPp, of: tOf, cp: tCp };
   const DATA = { ros: ['roster', 'analytics'], radar: ['analytics'], dna: ['analytics', 'cards', 'styles'], mm: ['analytics', 'cards', 'excitement'], jg: ['decisions'], sc: ['analytics', 'cards', 'styles'], cd: ['excitement'], sy: ['styles'], pp: ['prospects'], of: ['judges'], cp: ['camps'] };
   async function draw() {
+    if (X.tab === 'mm' && window.vMatchmaker) { window.vMatchmaker(); return; }
     const el = document.querySelector('#xx'); if (!el) return;
     await need(DATA[X.tab]); if (!document.querySelector('#xx')) return;
     if (X.tab === 'jg' && !X.jg.f) await jNew();
@@ -516,7 +517,7 @@
     const m = document.querySelector('#m');
     m.onclick = e => {
       const t = e.target.closest('[data-xt],[data-xp],[data-xc],[data-xj],[data-xjr],[data-xjn],[data-xsh],[data-xad],[data-xrm],[data-xos],[data-xor],[data-xcs],[data-xdm],[data-xdsh],[data-xmm],[data-xrs]'); if (!t) return; const d = t.dataset;
-      if (d.xt) { X.tab = d.xt; draw(); }
+      if (d.xt) { if (d.xt === 'mm' && window.vMatchmaker) { location.hash = '#/jogos/matchmaker'; return; } X.tab = d.xt; draw(); }
       else if (d.xrs) { X.rsub = d.xrs; draw(); }
       else if (d.xp) { const [k, id] = d.xp.split(':'); if (k === 'dna') dnaGuess(id); else X[k] = id; draw(); }
       else if (d.xc) { X[d.xc] = ''; draw(); }
