@@ -35,7 +35,7 @@ export function vHome() {
     const mf = nx.fights && nx.fights[0];
     let mainHtml = '';
     if (mf) {
-      const ia = mid(mf.a.id), ib = mid(mf.b.id), pr = probs(ia, ib);
+      const ia = mid(mf.a.id), ib = mid(mf.b.id), pr = probs(ia, ib, mf.div);
       mainHtml = `<div class="fx" style="margin-top:.7rem"><span class="fa">${esc(mf.a.name)}</span><span class="mu">vs</span><span class="fa">${esc(mf.b.name)}</span></div>
       ${pr ? `<div class="fav" style="margin-top:.5rem"><i style="width:${(pr.pB * 100).toFixed(1)}%"></i></div><div class="fvl"><b>${pc(pr.pB)}</b><span class="mu sm">${T('Model blend', 'Modelo combinado')} · ${esc(mf.div)}</span><b>${pc(1 - pr.pB)}</b></div>` : `<p class="mu sm" style="margin:.4rem 0 0">${esc(mf.div)}</p>`}`;
     }

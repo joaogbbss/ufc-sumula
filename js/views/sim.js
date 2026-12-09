@@ -1,7 +1,7 @@
 /* js/views/sim.js — Fase 2 (ES Modules). Tela Simulador. */
 import { $, M, S, T, U, YR, av, esc, mid, styLabel } from '../state.js';
 import { ensureFighterDetail } from '../data.js';
-import { agg, f1, feat, getE, h2hHtml, inch, lab, lastName, league, massDelta, meth, pc, physDecay, pre, precDefRows, predLR, rates, roundsSimHtml, rt, sg, sigRows, sigShares, sr, tapeExtra, wearSimHtml, wearStats } from '../models.js';
+import { DIV_LBS, NONSTD, agg, f1, feat, getE, h2hHtml, inch, lab, lastName, lbsOf, league, massDelta, meth, pc, physDecay, pre, precDefRows, predLR, rates, roundsSimHtml, rt, sg, sigRows, sigShares, sr, tapeExtra, wearSimHtml, wearStats } from '../models.js';
 import { shareCard } from '../ui.js';
 import { xrayInto } from './xray.js';
 
@@ -36,7 +36,9 @@ export function simOut(q) {
   if (!ra || !rb) return `<p class="empty">${T('At least one fighter has no rating in this scope. Try "General".', 'Pelo menos um lutador não tem nota neste escopo. Tente "Geral".')}</p>`;
   const G = league(), oa = agg(q.a, q.m), ob = agg(q.b, q.m), xa = rates(oa, G), xb = rates(ob, G), el = r => Math.round(1500 + U * r.mu), sd = r => Math.round(U * Math.sqrt(r.v));
   const env = q.env || 'std', nRds = +(q.rds || 3), anA = S.an?.fighters?.[q.a] || {}, anB = S.an?.fighters?.[q.b] || {};
-  const pdA = ra.pd || {age: null, inactM: 0, pen: 0}, pdB = rb.pd || {age: null, inactM: 0, pen: 0}, md = massDelta(q.a, q.b);
+  const pdA = ra.pd || {age: null, inactM: 0, pen: 0}, pdB = rb.pd || {age: null, inactM: 0, pen: 0};
+  const sameDiv = q.d && q.d !== 'ALL' && !NONSTD.has(q.d);
+  const md = sameDiv ? {wA: DIV_LBS[q.d] || lbsOf(q.a), wB: DIV_LBS[q.d] || lbsOf(q.b), diffLbs: 0, diffKg: 0, pts: 0, mu: 0} : massDelta(q.a, q.b);
   const physModA = q.m === 'cur' ? Math.max(0.68, 1 - pdA.pen / 950) : 1, physModB = q.m === 'cur' ? Math.max(0.68, 1 - pdB.pen / 950) : 1;
   const stA = (anA.stam || 1) * (q.m === 'cur' ? Math.max(0.75, 1 - pdA.pen / 1200) : 1), stB = (anB.stam || 1) * (q.m === 'cur' ? Math.max(0.75, 1 - pdB.pen / 1200) : 1);
   let envAdj = 0, envNote = '';
@@ -222,14 +224,17 @@ export function models(q, p) {
   if (q.m !== 'cur') return `<p class="mu sm">${T('The stats model is available in "Current form" mode.', 'O modelo de estatísticas está disponível no modo "Momento atual".')}</p>`;
   const R = lab(); if (!R || R.none) return '';
   const st = pre().st, a = st.get(q.a), b = st.get(q.b); if (!a || !b) return '';
-  const md = massDelta(q.a, q.b), pdA = physDecay(q.a), pdB = physDecay(q.b), physNet = (pdB.pen - pdA.pen) + md.pts;
+  const sameDiv = q.d && q.d !== 'ALL' && !NONSTD.has(q.d);
+  const md = sameDiv ? {wA: DIV_LBS[q.d] || lbsOf(q.a), wB: DIV_LBS[q.d] || lbsOf(q.b), diffLbs: 0, diffKg: 0, pts: 0, mu: 0} : massDelta(q.a, q.b);
+  const pdA = physDecay(q.a), pdB = physDecay(q.b);
   const today = new Date().toISOString().slice(0, 10), fa = feat(a, q.a, today), fb = feat(b, q.b, today);
   const xx = fa.map((v, i) => v == null || fb[i] == null ? 0 : v - fb[i]);
-  // Mesmo ajuste de escala de js/models.js (probs): physNet está em pontos
-  // de Elo, xx[0] em unidades de 400 pontos — sem o /400 o lutador mais
-  // velho era zerado no painel de modelos do Simulador.
-  xx[0] += physNet * 0.85 / 400;
-  const ps0 = predLR(R.mF, {x:xx}), ps = sg(Math.log(ps0 / (1 - ps0 + 1e-9)) + md.mu * 0.55), pe = predLR(R.mE, {x:xx}), bl = (p + ps) / 2, m = k => R.M.find(x => x.n === k).ll.toFixed(3);
+  const xE = [...xx];
+  xE[0] += ((pdB.pen - pdA.pen) * 0.85 + md.pts) / 400;
+  const xS = [...xx];
+  xS[0] += (Math.max(0, pdB.pen - 110) - Math.max(0, pdA.pen - 110)) * 0.65 / 400;
+  const ps0 = Math.min(1 - 1e-6, Math.max(1e-6, predLR(R.mF, {x: xS})));
+  const ps = sg(Math.log(ps0 / (1 - ps0)) + md.mu), pe = predLR(R.mE, {x: xE}), bl = (p + ps) / 2, m = k => R.M.find(x => x.n === k).ll.toFixed(3);
   const row = (n, k, v) => `<div class="sr"><span style="color:var(--gd)">${pc(v)}</span><span class="lb">${n}${R.best === k ? ' ★' : ''}</span><span style="color:var(--cb)">${pc(1 - v)}</span></div>`;
   return `<h2>${T('Models compared', 'Modelos comparados')}</h2><div class="card" style="padding:.8rem 1.1rem">${row('Elo', 'Elo', pe)}${row('WHR', 'WHR', p)}${row(T('Stats model', 'Modelo de estatísticas'), 'Stats', ps)}${row(T('Blend', 'Combinado'), 'Blend', bl)}<p class="mu sm">${T('★ = lowest blind-test log-loss', '★ = menor log-loss no teste cego')} (Elo ${m('Elo')}, WHR ${m('WHR')}, ${T('stats', 'estatísticas')} ${m('Stats')}, ${T('blend', 'combinado')} ${m('Blend')}). ${T('Details in the Lab tab.', 'Detalhes na aba Lab.')}</p></div>`;
 }
