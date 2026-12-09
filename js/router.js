@@ -15,6 +15,7 @@ import { vAudit, vLab, vSobre } from './views/lab.js';
 import { vRank } from './views/rankings.js';
 import { vSim } from './views/sim.js';
 import { setStudioTab } from './views/studio.js';
+import { vMatchmaker } from './views/games.js';
 
 /* Pilares: [chave, ícone, rótulo, itens [rota, rótulo]] */
 export const PILLARS = [
@@ -113,7 +114,7 @@ const VIEWS = {
   'jogos': () => extrasTab('dna'),
   'jogos/dna': () => extrasTab('dna'),
   'jogos/juiz': () => extrasTab('jg'),
-  'jogos/matchmaker': () => extrasTab('mm'),
+  'jogos/matchmaker': () => vMatchmaker(),
   'jogos/sonhos': () => extrasTab('cd'),
   'event': (...a) => vEvent(...a),
   'fighter': (...a) => vFighter(...a),
