@@ -216,7 +216,7 @@ export async function vFighter(id) {
     if (bw.length) hi.push({k: T('Best wins', 'Melhores vitórias'), v: bw.map(x => `${name(x.o)} (${el(x.q)})`).join(', ')});
     if (wr) hi.push({k: T('Worst loss', 'Pior derrota'), v: `${name(wr.o)} (${el(wr.q)})`});
     if (sos != null) hi.push({k: T('Average rival rating', 'Nota média dos rivais'), v: String(el(sos))});
-    const bx = bonusMap().get(id); if (bx) hi.push({k: T('Night bonuses', 'Bônus da Noite'), v: `${bonusTot(bx)} (${bx.fotn} FOTN, ${bx.perf + bx.ko + bx.sub} Performance/KO/Sub) · ~$${bonusTot(bx) * BONUS_USD}k`});
+    const bx = bonusMap().get(id); if (bx && (bonusTot(bx) || bx.fin25)) hi.push({k: T('Night bonuses', 'Bônus da Noite'), v: `${bonusTot(bx)} (${bx.fotn} FOTN, ${bx.perf + bx.ko + bx.sub} Performance/KO/Sub${bx.fin25 ? ` + ${bx.fin25}× $25k Finish` : ''}) · ~$${bx.usd.toLocaleString('en-US')}k`});
     if (me) hi.push({k: T('UFC record', 'Cartel no UFC'), v: `${me.w}-${me.l}-${me.d}${me.cq + me.df ? ` · ${T('title wins', 'vitórias de cinturão')} ${me.cq + me.df}` : ''}`});
     return {kind: 'fighter', title: p.name, file: 'atleta-' + XEXP.slug(p.name), share: false, sub: `${p.nick ? '“' + p.nick + '” · ' : ''}${p.record || ''}${p.country ? ' · ' + p.country : ''}${p.team ? ' · ' + p.team : ''}`,
       fighter: {id, name: p.name, photo: photoOf(id), cur: me ? Math.round(me.cur) : null, pk: me ? Math.round(me.pk) : null, pkYear: me ? me.pkd.slice(0, 4) : '', hs: me ? Math.round(me.hs) : null, scope: d, series: N.map(n => el(n.r)), hi, sig: pk_.sig, cardio: pk_.cardio},

@@ -11,7 +11,8 @@
  *   ou substituto de última hora).
  * - Motor de simulação round a round acoplado ao motor estatístico real (probs, OPA™,
  *   DLI, Chin Index, Cardio Livre de Estado, 3 juízes 10-Point Must e técnicas reais).
- * - Pós-evento com Curva de Calor da Arena (SVG), Bônus de $50k/$100k, Balanço P&L completo,
+ * - Pós-evento com Curva de Calor da Arena (SVG), Estrutura Oficial de Bônus UFC 2026
+ *   ($100k FOTN/POTN + $25k por Finish extra, ou Gala $300k), Balanço P&L e Pôster PNG KCD.
  *   Coletiva Pós-Luta e Pôster Oficial PNG (1080x1440) no tema Códice KCD.
  */
 import { $, M, S, T, av, esc, mid, saveMe, styLabel } from '../state.js';
@@ -31,94 +32,102 @@ const lastName = n => {
 export const VENUES = [
   {
     id: 'tmobile', name: 'T-Mobile Arena', city: 'Las Vegas, USA', flag: '🇺🇸',
-    cap: 20000, rent: 950, salaryCap: 4400, ticket: 410, siteFee: 0,
+    cap: 20000, rent: 1150, salaryCap: 7200, ticket: 410, siteFee: 0,
     cage: '30ft', alt: false, ppvMult: 1.25, crowdStrict: 1.0, techBonus: false,
     home: ['usa'],
-    tagPt: 'PPV Capital · +25% PPV em Cinturão', tagEn: 'PPV Capital · +25% Title PPV',
-    descPt: 'Palco da International Fight Week. Octógono de 30 pés, ingressos caros e bônus comercial para disputas de cinturão.',
-    descEn: 'Home of International Fight Week. 30ft cage, premium gate, and PPV multiplier for title bouts.'
+    tagPt: 'PPV Capital · Teto $7.200k · +25% PPV Cinturão', tagEn: 'PPV Capital · $7,200k Cap · +25% Title PPV',
+    descPt: 'Palco da International Fight Week (13 lutas). Octógono de 30 pés, ingressos premium e bônus comercial para disputas de cinturão.',
+    descEn: 'Home of International Fight Week (13 bouts). 30ft cage, premium gate, and PPV multiplier for title bouts.'
   },
   {
     id: 'msg', name: 'Madison Square Garden', city: 'New York, USA', flag: '🗽',
-    cap: 20789, rent: 1250, salaryCap: 5000, ticket: 535, siteFee: 0,
+    cap: 20789, rent: 1550, salaryCap: 8200, ticket: 535, siteFee: 0,
     cage: '30ft', alt: false, ppvMult: 1.32, crowdStrict: 1.65, techBonus: false,
     home: ['usa'],
-    tagPt: 'Maior Bilheteria · Torcida Implacável', tagEn: 'Highest Gate · Ruthless Crowd',
-    descPt: 'A Meca dos esportes de combate: maior receita por ingresso do planeta, mas lutas mornas derrubam o calor da arena rapidamente.',
-    descEn: 'The World’s Most Famous Arena: massive gate potential, but slow fights cool the NY crowd fast.'
+    tagPt: 'Maior Teto ($8.200k) · Torcida Implacável', tagEn: 'Highest Cap ($8,200k) · Ruthless Crowd',
+    descPt: 'A Meca dos esportes de combate: maior bilheteria e orçamento do planeta para supercards de 13 lutas, mas lutas mornas esfriam a arena rápido.',
+    descEn: 'The World’s Most Famous Arena: massive gate and $8.2M payroll cap for 13-bout supercards, but slow fights cool NY fast.'
   },
   {
     id: 'rio', name: 'Farmasi Arena', city: 'Rio de Janeiro, Brasil', flag: '🇧🇷',
-    cap: 15430, rent: 460, salaryCap: 3400, ticket: 185, siteFee: 0,
-    cage: '30ft', alt: false, ppvMult: 1.05, crowdStrict: 0.9, techBonus: false,
+    cap: 15430, rent: 560, salaryCap: 5800, ticket: 185, siteFee: 0,
+    cage: '30ft', alt: false, ppvMult: 1.08, crowdStrict: 0.9, techBonus: false,
     home: ['brazil'],
-    tagPt: 'Caldeirão · +30% Hype Brasil & Fator Casa', tagEn: 'Hostile Cauldron · +30% Brazil Hype',
-    descPt: 'Torcida ensurdecedora: brasileiros ganham +30% de apelo local, gás extra no round final e vantagem empírica em decisões divididas.',
+    tagPt: 'Caldeirão · Teto $5.800k · +30% Hype Brasil', tagEn: 'Hostile Cauldron · $5,800k Cap · +30% Brazil Hype',
+    descPt: 'Torcida ensurdecedora nas 13 lutas: brasileiros ganham +30% de apelo local, gás extra no round final e vantagem empírica em decisões divididas.',
     descEn: 'Electric Brazilian crowd boosts local stars (+30% hype), late-round grit, and split-decision home edge.'
   },
   {
     id: 'abudhabi', name: 'Etihad Arena', city: 'Yas Island, Abu Dhabi', flag: '🇦🇪',
-    cap: 18000, rent: 580, salaryCap: 4600, ticket: 350, siteFee: 800,
+    cap: 18000, rent: 720, salaryCap: 7600, ticket: 350, siteFee: 1400,
     cage: '30ft', alt: false, ppvMult: 1.18, crowdStrict: 0.95, techBonus: false,
     home: ['russia', 'uae', 'kazakhstan', 'uzbekistan', 'tajikistan', 'morocco', 'georgia', 'azerbaijan', 'egypt'],
-    tagPt: 'Fight Island · +$800k Site Fee Garantido', tagEn: 'Fight Island · +$800k Site Fee',
-    descPt: 'Subsídio oficial de +$800k na receita do evento e enorme apelo para campeões do Cáucaso, Ásia Central e Oriente Médio.',
-    descEn: 'Includes a guaranteed +$800k host site fee and huge crowd pull for Caucasus & Middle East stars.'
+    tagPt: 'Fight Island · Teto $7.600k · +$1.400k Site Fee', tagEn: 'Fight Island · $7,600k Cap · +$1,400k Site Fee',
+    descPt: 'Subsídio oficial de +$1.400k na receita do evento e orçamento pesado para cards de 13 lutas com estrelas do Cáucaso e Oriente Médio.',
+    descEn: 'Includes a guaranteed +$1,400k host site fee and $7.6M budget for 13-fight cards featuring Caucasus & Middle East stars.'
   },
   {
     id: 'apex', name: 'UFC Apex', city: 'Las Vegas, USA', flag: '🎥',
-    cap: 1000, rent: 120, salaryCap: 1850, ticket: 260, siteFee: 420,
-    cage: '25ft', alt: false, ppvMult: 0.72, crowdStrict: 0.75, techBonus: false,
+    cap: 1000, rent: 180, salaryCap: 3600, ticket: 260, siteFee: 950,
+    cage: '25ft', alt: false, ppvMult: 0.75, crowdStrict: 0.75, techBonus: false,
     home: [],
-    tagPt: 'Cage 25 Pés (-30% Área) · +12% Finishes/TD', tagEn: '25ft Cage (-30% Area) · +12% Finishes/TD',
-    descPt: 'Estúdio compacto com TV fee fixo ($420k) e aluguel mínimo. O cage menor força trocas francas, quedas e finalizações.',
-    descEn: 'Compact broadcast studio with low overhead ($420k TV fee). Smaller 25ft cage spikes finishes and takedowns.'
+    tagPt: 'Cage 25 Pés · Teto $3.600k · +12% Finishes/TD', tagEn: '25ft Cage · $3,600k Cap · +12% Finishes/TD',
+    descPt: 'Estúdio oficial de 13 lutas com cota de transmissão Paramount+ (+$950k) e aluguel mínimo. O cage menor de 25 pés força trocas francas, quedas e finalizações.',
+    descEn: '13-bout broadcast studio with +$950k Paramount+ broadcast credit and low rent. Smaller 25ft cage spikes finishes and takedowns.'
   },
   {
     id: 'o2', name: 'The O2 Arena', city: 'London, United Kingdom', flag: '🇬🇧',
-    cap: 20000, rent: 720, salaryCap: 3600, ticket: 295, siteFee: 0,
-    cage: '30ft', alt: false, ppvMult: 1.10, crowdStrict: 0.95, techBonus: false,
+    cap: 20000, rent: 860, salaryCap: 6200, ticket: 295, siteFee: 0,
+    cage: '30ft', alt: false, ppvMult: 1.12, crowdStrict: 0.95, techBonus: false,
     home: ['uk', 'ireland', 'france', 'poland', 'spain'],
-    tagPt: 'Europa Lotada · +28% Estrelas Europeias', tagEn: 'Euro Sellout · +28% European Stars',
-    descPt: 'Arena vibrante para cards europeus: estrelas britânicas e europeias lotam os 20 mil lugares com atmosfera de estádio.',
-    descEn: 'Packed UK atmosphere: British and European fighters drive massive attendance and crowd noise.'
+    tagPt: 'Europa Lotada · Teto $6.200k · +28% Europeus', tagEn: 'Euro Sellout · $6,200k Cap · +28% Euro Stars',
+    descPt: 'Arena vibrante para cards europeus de 13 lutas: estrelas britânicas e europeias lotam os 20 mil lugares com atmosfera de estádio.',
+    descEn: 'Packed UK atmosphere: British and European fighters drive massive attendance across a full 13-bout card.'
   },
   {
     id: 'cdmx', name: 'Arena CDMX', city: 'Cidade do México (2.240m)', flag: '🇲🇽',
-    cap: 22300, rent: 510, salaryCap: 3400, ticket: 170, siteFee: 0,
-    cage: '30ft', alt: true, ppvMult: 1.04, crowdStrict: 0.9, techBonus: false,
+    cap: 22300, rent: 620, salaryCap: 5600, ticket: 170, siteFee: 0,
+    cage: '30ft', alt: true, ppvMult: 1.06, crowdStrict: 0.9, techBonus: false,
     home: ['mexico', 'ecuador', 'peru', 'colombia', 'argentina'],
-    tagPt: 'Altitude 2.240m · Drena Cardio R2–R5', tagEn: '7,350ft Altitude · Taxes Cardio R2–R5',
-    descPt: 'Ar rarefeito a 2.240m: atletas com cardio abaixo da média sofrem queda brusca de volume e defesa a partir do 2º round.',
+    tagPt: 'Altitude 2.240m · Teto $5.600k · Drena Cardio', tagEn: '7,350ft Altitude · $5,600k Cap · Taxes Cardio',
+    descPt: 'Ar rarefeito a 2.240m nas 13 lutas: atletas com cardio abaixo da média sofrem queda brusca de volume e defesa a partir do 2º round.',
     descEn: 'Thin air at 7,350ft punishes low-stamina fighters from Round 2 onward while rewarding cardio monsters.'
   },
   {
     id: 'saitama', name: 'Saitama Super Arena', city: 'Tokyo, Japan', flag: '🇯🇵',
-    cap: 22500, rent: 690, salaryCap: 3800, ticket: 245, siteFee: 0,
-    cage: '30ft', alt: false, ppvMult: 1.12, crowdStrict: 0.85, techBonus: true,
+    cap: 22500, rent: 820, salaryCap: 6400, ticket: 245, siteFee: 0,
+    cage: '30ft', alt: false, ppvMult: 1.14, crowdStrict: 0.85, techBonus: true,
     home: ['japan', 'south korea', 'china'],
-    tagPt: 'Herança PRIDE · Bônus Técnico & Pesos Leves', tagEn: 'PRIDE Heritage · Tech & Lighter-Weight Boost',
-    descPt: 'Público reverente e técnico: valoriza finalizações, transições no solo e duelos de alto nível nas divisões mais leves.',
+    tagPt: 'Herança PRIDE · Teto $6.400k · Bônus Técnico', tagEn: 'PRIDE Heritage · $6,400k Cap · Tech Boost',
+    descPt: 'Público reverente e técnico para 13 lutas: valoriza finalizações, transições no solo e duelos de alto nível nas divisões mais leves.',
     descEn: 'Reverent technical crowd: +20% critical rating boost for submissions and elite flyweight/bantamweight bouts.'
   }
 ];
 
+function build13Slots(isPpv) {
+  return [
+    // Card Principal (5 lutas — 68% do peso comercial/crítico)
+    { key: 'main', sec: 'main', tierPt: isPpv ? '👑 Luta Principal · PPV Main Event' : '👑 Luta Principal · Fight Night Main', tierEn: '👑 Main Event (#1)', rds: 5, w: 0.22, cls: 'main', heatMult: 1.40 },
+    { key: 'comain', sec: 'main', tierPt: '🥈 Co-Luta Principal · Co-Main Event', tierEn: '🥈 Co-Main Event (#2)', rds: 3, w: 0.16, cls: 'comain', heatMult: 1.20 },
+    { key: 'mc3', sec: 'main', tierPt: '🔥 Card Principal · Destaque #3', tierEn: '🔥 Main Card Feature (#3)', rds: 3, w: 0.11, cls: '', heatMult: 1.05 },
+    { key: 'mc4', sec: 'main', tierPt: '⚔️ Card Principal · Luta #4', tierEn: '⚔️ Main Card Bout (#4)', rds: 3, w: 0.09, cls: '', heatMult: 1.00 },
+    { key: 'opener', sec: 'main', tierPt: isPpv ? '⚡ Abertura do PPV (Acende a Arena)' : '⚡ Abertura do Card Principal', tierEn: '⚡ Main Card Opener (#5)', rds: 3, w: 0.10, cls: '', heatMult: 1.35 },
+    // Card Preliminar Televisionado (4 lutas — 22% do peso)
+    { key: 'fprelim', sec: 'prelim', tierPt: '📺 Luta Principal do Preliminar (Featured Prelim)', tierEn: '📺 Featured Prelim (#6)', rds: 3, w: 0.08, cls: 'prelim', heatMult: 1.15 },
+    { key: 'pr2', sec: 'prelim', tierPt: '🥊 Card Preliminar · Luta #7', tierEn: '🥊 Prelim Bout (#7)', rds: 3, w: 0.05, cls: 'prelim', heatMult: 0.92 },
+    { key: 'pr3', sec: 'prelim', tierPt: '🥊 Card Preliminar · Luta #8', tierEn: '🥊 Prelim Bout (#8)', rds: 3, w: 0.05, cls: 'prelim', heatMult: 0.90 },
+    { key: 'pr4', sec: 'prelim', tierPt: '🥊 Abertura do Preliminar · Luta #9', tierEn: '🥊 Prelim Opener (#9)', rds: 3, w: 0.04, cls: 'prelim', heatMult: 0.95 },
+    // Early Prelims / Fight Pass (4 lutas — 10% do peso)
+    { key: 'ep1', sec: 'early', tierPt: '🌅 Destaque do Early Prelim · Luta #10', tierEn: '🌅 Featured Early Prelim (#10)', rds: 3, w: 0.035, cls: 'prelim', heatMult: 0.90 },
+    { key: 'ep2', sec: 'early', tierPt: '🌅 Early Prelim · Luta #11', tierEn: '🌅 Early Prelim (#11)', rds: 3, w: 0.025, cls: 'prelim', heatMult: 0.85 },
+    { key: 'ep3', sec: 'early', tierPt: '🌅 Early Prelim · Luta #12', tierEn: '🌅 Early Prelim (#12)', rds: 3, w: 0.02, cls: 'prelim', heatMult: 0.85 },
+    { key: 'ep4', sec: 'early', tierPt: '🌅 Primeira Luta da Noite · Luta #13', tierEn: '🌅 Curtain Jerker (#13)', rds: 3, w: 0.02, cls: 'prelim', heatMult: 0.92 }
+  ];
+}
+
 export const SLOT_DEFS = {
-  ppv: [
-    { key: 'main', tierPt: '👑 Luta Principal · Main Event', tierEn: '👑 Main Event', rds: 5, w: 0.30, cls: 'main', heatMult: 1.35 },
-    { key: 'comain', tierPt: '🥈 Co-Luta Principal · Co-Main', tierEn: '🥈 Co-Main Event', rds: 3, w: 0.22, cls: 'comain', heatMult: 1.15 },
-    { key: 'feat', tierPt: '🔥 Destaque do Card Principal', tierEn: '🔥 Main Card Feature', rds: 3, w: 0.16, cls: '', heatMult: 1.0 },
-    { key: 'opener', tierPt: '⚡ Abertura do PPV (Acende a Arena)', tierEn: '⚡ PPV Opener (Crowd Igniter)', rds: 3, w: 0.14, cls: '', heatMult: 1.35 },
-    { key: 'fprelim', tierPt: '📺 Luta Principal do Preliminar', tierEn: '📺 Featured Prelim', rds: 3, w: 0.10, cls: 'prelim', heatMult: 1.10 },
-    { key: 'eprelim', tierPt: '🥊 Abertura das Preliminares', tierEn: '🥊 Early Prelim Opener', rds: 3, w: 0.08, cls: 'prelim', heatMult: 0.95 }
-  ],
-  fn: [
-    { key: 'main', tierPt: '👑 Luta Principal · Fight Night Main', tierEn: '👑 Fight Night Headliner', rds: 5, w: 0.34, cls: 'main', heatMult: 1.35 },
-    { key: 'comain', tierPt: '🥈 Co-Luta Principal · Co-Main', tierEn: '🥈 Co-Main Event', rds: 3, w: 0.24, cls: 'comain', heatMult: 1.15 },
-    { key: 'feat', tierPt: '🔥 Card Principal · Luta 3', tierEn: '🔥 Main Card Feature', rds: 3, w: 0.17, cls: '', heatMult: 1.0 },
-    { key: 'opener', tierPt: '⚡ Abertura do Card Principal', tierEn: '⚡ Main Card Opener', rds: 3, w: 0.14, cls: '', heatMult: 1.30 },
-    { key: 'fprelim', tierPt: '📺 Destaque Preliminar', tierEn: '📺 Featured Prelim', rds: 3, w: 0.11, cls: 'prelim', heatMult: 1.05 }
-  ]
+  ppv: build13Slots(true),
+  fn: build13Slots(false)
 };
 
 const DIV_ORDER = [
@@ -130,10 +139,12 @@ const isWomensDiv = d => /^Women/i.test(d || '');
 
 /* ================= 2) ESTADO PERSISTENTE DO PROMOTER ================= */
 function loadCareer() {
-  const def = { bank: 3500, prestige: 62, shows: 0, bestScore: 0, bestGate: 0, history: [] };
+  const def = { bank: 6500, prestige: 65, shows: 0, bestScore: 0, bestGate: 0, history: [] };
   try {
     const raw = JSON.parse(localStorage.sumulaPromoter || 'null');
-    return raw ? { ...def, ...raw, history: Array.isArray(raw.history) ? raw.history.slice(0, 12) : [] } : def;
+    if (!raw) return def;
+    if (!raw.shows && raw.bank === 3500) raw.bank = 6500;
+    return { ...def, ...raw, history: Array.isArray(raw.history) ? raw.history.slice(0, 12) : [] };
   } catch { return def; }
 }
 
@@ -163,7 +174,7 @@ export const MM_STATE = {
   liveIdx: 0,            // quantas lutas já foram simuladas na noite (de baixo p/ cima)
   crowdHeat: 58,
   heatLog: [],
-  bonusTier: 50,         // $50k ou $100k
+  bonusTier: 100,        // Padrão UFC 2026: $100k (ou Gala $300k) + $25k por Finish extra
   customPotn: null,
   fin: null,
   careerSavedForShow: false
@@ -195,7 +206,26 @@ export function isLocalHero(id, venue) {
   return !!c && venue.home.includes(c);
 }
 
+let _h2hCache = null, _mktCache = { vid: '', map: new Map() }, _synCache = { vid: '', map: new Map() };
+function h2hCount(ia, ib) {
+  if (!_h2hCache || _h2hCache.n !== S.fg.length) {
+    const m = new Map();
+    for (const f of S.fg) {
+      if (f.res === 'nc') continue;
+      const a = mid(f.a.id), b = mid(f.b.id);
+      const k = a < b ? a + '|' + b : b + '|' + a;
+      m.set(k, (m.get(k) || 0) + 1);
+    }
+    _h2hCache = { n: S.fg.length, m };
+  }
+  const k = ia < ib ? ia + '|' + ib : ib + '|' + ia;
+  return _h2hCache.m.get(k) || 0;
+}
+
 export function fighterMarket(id, venue = getVenue()) {
+  if (_mktCache.vid !== venue.id) _mktCache = { vid: venue.id, map: new Map() };
+  const hit = _mktCache.map.get(id);
+  if (hit) return hit;
   const an = S.an?.fighters?.[id] || {}, rk = S.urk?.fighters?.[id];
   const cd = S.cdj?.cards?.[id] || S.cdj?.est?.[id];
   const ovr = cd ? cd[0] : Math.max(64, Math.min(96, Math.round(70 + ((an.whr_eff || 1500) - 1500) / 22)));
@@ -231,7 +261,9 @@ export function fighterMarket(id, venue = getVenue()) {
 
   // Value Score (Custo-benefício p/ prelims e abertura)
   const value = Math.round(((draw * 0.5 + banger * 0.5) / Math.pow(cost, 0.44)) * 12);
-  return { id, div: fighterDiv(id), ovr, rank, isChamp, draw, banger, cost, value, local, strk, fin, nUfc };
+  const res = { id, div: fighterDiv(id), ovr, rank, isChamp, draw, banger, cost, value, local, strk, fin, nUfc, whr: an.whr_eff || an.e || 1500 };
+  _mktCache.map.set(id, res);
+  return res;
 }
 
 export function canFightersMatch(ia, ib, allowCross = MM_STATE.allowCross) {
@@ -253,17 +285,28 @@ export function resolveBoutDiv(ia, ib) {
   return (i1 >= 0 && i2 >= 0) ? DIV_ORDER[Math.max(i1, i2)] : 'Catch Weight';
 }
 
-export function boutSynergy(ia, ib, slotIdx = 0, venue = getVenue(), isTitle = false) {
+export function boutSynergy(ia, ib, slotIdx = 0, venue = getVenue(), isTitle = false, fast = false) {
   if (!ia || !ib) return null;
+  if (_synCache.vid !== venue.id) _synCache = { vid: venue.id, map: new Map() };
+  const cKey = `${ia}|${ib}|${slotIdx <= 1 ? slotIdx : 2}|${isTitle ? 1 : 0}|${fast ? 1 : 0}`;
+  const cached = _synCache.map.get(cKey);
+  if (cached) return cached;
+
   const mA = fighterMarket(ia, venue), mB = fighterMarket(ib, venue);
   const anA = S.an?.fighters?.[ia] || {}, anB = S.an?.fighters?.[ib] || {};
   const boutDiv = mA.div === mB.div ? mA.div : 'Catch Weight';
-  const pr = probs(ia, ib, boutDiv === 'Catch Weight' ? undefined : boutDiv) || { pE: 0.5, pW: 0.5, pS: 0.5, pB: 0.5, best: 'Blend' };
-  const pA = pr.pB ?? 0.5;
+  let pr, pA;
+  if (fast) {
+    pA = 1 / (1 + Math.pow(10, ((mB.whr || 1500) - (mA.whr || 1500)) / 400));
+    pr = { pE: pA, pW: pA, pS: pA, pB: pA, best: 'Blend' };
+  } else {
+    pr = probs(ia, ib, boutDiv === 'Catch Weight' ? undefined : boutDiv) || { pE: 0.5, pW: 0.5, pS: 0.5, pB: 0.5, best: 'Blend' };
+    pA = pr.pB ?? 0.5;
+  }
   const balance = 1 - Math.abs(2 * pA - 1); // 0..1 (1 = 50/50)
 
-  // Histórico direto no UFC (Revanche / Trilogia!)
-  const past = S.fg.filter(f => f.res !== 'nc' && ((mid(f.a.id) === ia && mid(f.b.id) === ib) || (mid(f.a.id) === ib && mid(f.b.id) === ia)));
+  // Histórico direto no UFC em O(1) (Revanche / Trilogia!)
+  const pastN = h2hCount(ia, ib);
   const tags = [];
   let hypeBonus = 0, bangerBonus = 0;
 
@@ -277,11 +320,11 @@ export function boutSynergy(ia, ib, slotIdx = 0, venue = getVenue(), isTitle = f
     tags.push({ pt: champSuper ? '👑👑 Superluta Campeão x Campeão' : '⚖️ Superluta Entre Divisões', en: champSuper ? '👑👑 Champ vs Champ Superfight' : '⚖️ Cross-Division Bout', gd: champSuper });
     hypeBonus += champSuper ? 20 : 8;
   }
-  if (past.length === 1) {
+  if (pastN === 1) {
     tags.push({ pt: '🔁 Revanche Oficial UFC', en: '🔁 Official UFC Rematch', gd: true });
     hypeBonus += 12;
-  } else if (past.length >= 2) {
-    tags.push({ pt: `🔥 Trilogia Histórica (${past.length + 1}ª Luta)`, en: `🔥 Historic Trilogy (#${past.length + 1})`, gd: true });
+  } else if (pastN >= 2) {
+    tags.push({ pt: `🔥 Trilogia Histórica (${pastN + 1}ª Luta)`, en: `🔥 Historic Trilogy (#${pastN + 1})`, gd: true });
     hypeBonus += 18;
   }
   if (mA.strk >= 3 && mB.strk >= 3) {
@@ -309,11 +352,13 @@ export function boutSynergy(ia, ib, slotIdx = 0, venue = getVenue(), isTitle = f
   const mismatchPen = balance < 0.34 && !mA.local && !mB.local ? Math.round((0.34 - balance) * 35) : 0;
   const hype = Math.max(22, Math.min(99, Math.round(starAvg * 0.76 + balance * 15 + hypeBonus - mismatchPen)));
 
-  return {
+  const out = {
     mA, mB, pr, pA, balance, banger, hype, tags, autoTitle,
     cost: mA.cost + mB.cost,
     boutDiv: resolveBoutDiv(ia, ib)
   };
+  if (_synCache.map.size < 4000) _synCache.map.set(cKey, out);
+  return out;
 }
 
 export function cardSummary(slots = MM_STATE.slots, venue = getVenue(), fmt = MM_STATE.format) {
@@ -334,19 +379,19 @@ export function cardSummary(slots = MM_STATE.slots, venue = getVenue(), fmt = MM
   });
   const paperHype = wSum ? Math.round(wHype / wSum) : 0;
   const paperBanger = wSum ? Math.round(wBanger / wSum) : 0;
-  // Projeção comercial pré-evento (ingressos e PPV esperado)
-  const sellPct = filled ? Math.min(1, Math.max(0.28, (paperHype / 92) * (0.82 + 0.07 * Math.min(3, localStars)) * (MM_STATE.career.prestige / 72) ** 0.25)) : 0;
+  // Projeção comercial pré-evento (ingressos e PPV/TV calibrados para card completo de 13 lutas / 26 atletas)
+  const sellPct = filled ? Math.min(1, Math.max(0.30, (paperHype / 88) * (0.82 + 0.04 * Math.min(5, localStars)) * (MM_STATE.career.prestige / 70) ** 0.25)) : 0;
   const projAtt = Math.round(venue.cap * sellPct);
   const projGate = Math.round((projAtt * venue.ticket) / 1000); // em $k
   const mainSyn = syn[0];
   const titleMult = mainSyn?.autoTitle ? venue.ppvMult : 1.0;
   const projPpvBuys = fmt === 'ppv' && filled
-    ? Math.round(Math.max(95, (85 + Math.pow(Math.max(0, paperHype - 30), 1.82) * 0.62) * titleMult * (0.85 + (MM_STATE.career.prestige - 50) * 0.005)))
+    ? Math.round(Math.max(110, (95 + Math.pow(Math.max(0, paperHype - 28), 1.84) * 0.65) * titleMult * (0.86 + (MM_STATE.career.prestige - 50) * 0.005)))
     : 0;
-  // Franquia/Promoter fica com ~$22 líquidos por compra de PPV ou cota fixa de TV em Fight Night ($1.650k–$2.600k escalada por hype)
+  // Cota de TV das Preliminares ($1.650k) + repasse líquido de PPV, ou Cota ESPN/TV completa no Fight Night ($2.100k–$4.800k)
   const projMedia = fmt === 'ppv'
-    ? Math.round(projPpvBuys * 4.2)
-    : (filled ? Math.round(950 + paperHype * 16) : 0);
+    ? (filled ? Math.round(1650 + projPpvBuys * 5.8) : 0)
+    : (filled ? Math.round(2050 + paperHype * 31) : 0);
 
   return { filled, total: defs.length, salary, cap: venue.salaryCap, syn, paperHype, paperBanger, sellPct, projAtt, projGate, projPpvBuys, projMedia, localStars };
 }
@@ -374,20 +419,29 @@ export function autoBookCard() {
     const sl = MM_STATE.slots[i];
     if (sl.a && sl.b) continue;
     const slotsLeft = defs.slice(i).filter((_, k) => !MM_STATE.slots[i + k].a || !MM_STATE.slots[i + k].b).length;
-    const hardRem = cap - spent - Math.max(0, (slotsLeft - 1) * 120);
-    const shareCap = i === 0 ? cap * 0.44 : i === 1 ? cap * 0.28 : cap * 0.22;
-    const maxPairBudget = Math.min(hardRem, Math.max(150, shareCap));
+    const minPerSlot = 110; // 2x $50k-$60k nos early prelims
+    const hardRem = cap - spent - Math.max(0, (slotsLeft - 1) * minPerSlot);
+    // Escala realista de orçamento por faixa do card de 13 lutas:
+    // Main Event ~23%, Co-Main ~16%, Main Card (#3-5) ~9.5%, Featured Prelim (#6) ~8%, Prelims (#7-9) ~5.5%, Early Prelims (#10-13) ~4%
+    const shareCap = i === 0 ? cap * 0.24
+      : i === 1 ? cap * 0.17
+      : i <= 4 ? cap * 0.105
+      : i === 5 ? cap * 0.085
+      : i <= 8 ? cap * 0.06
+      : cap * 0.045;
+    const maxPairBudget = Math.min(hardRem, Math.max(140, shareCap));
     if (hardRem < 80) continue;
 
     let bestPair = null, bestScore = -1e9;
     for (const [dv, arr] of byDiv) {
       const avail = arr.filter(x => !used.has(x.id) && x.cost <= maxPairBudget - 40);
       if (avail.length < 2) continue;
-      // Combina estrelas/bangers com opções econômicas para nunca estourar o teto em arenas compactas (ex.: Apex)
+      // Seleciona candidatos ideais para a posição (Estrelas no topo, Bangers no Opener #5 e Featured Prelim #6, Custo-benefício/Prospectos nas preliminares)
       const prim = i <= 1 ? avail.slice(0, 10)
-        : i === 3 ? [...avail].sort((a, b) => b.banger - a.banger).slice(0, 10)
-        : [...avail].sort((a, b) => b.value - a.value).slice(0, 10);
-      const cheap = [...avail].sort((a, b) => a.cost - b.cost).slice(0, 6);
+        : (i === 4 || i === 5) ? [...avail].sort((a, b) => b.banger - a.banger).slice(0, 10)
+        : i <= 3 ? avail.slice(0, 12)
+        : [...avail].filter(x => x.rank == null || x.rank > 10).sort((a, b) => b.value - a.value).slice(0, 10);
+      const cheap = [...avail].sort((a, b) => a.cost - b.cost).slice(0, 8);
       const topSlice = [...new Map([...prim, ...cheap].map(x => [x.id, x])).values()];
       for (let u = 0; u < topSlice.length; u++) {
         for (let v = u + 1; v < topSlice.length; v++) {
@@ -395,12 +449,14 @@ export function autoBookCard() {
           if (sl.a && A.id !== sl.a && B.id !== sl.a) continue;
           const cost = A.cost + B.cost;
           if (cost > maxPairBudget || spent + cost > cap) continue;
-          const sy = boutSynergy(A.id, B.id, i, venue, i === 0);
-          let sc = i === 0 ? (sy.hype * 2.4 + (sy.autoTitle ? 32 : 0) + (A.local || B.local ? 18 : 0))
-            : i === 1 ? (sy.hype * 1.8 + sy.banger * 0.6 + (A.local || B.local ? 14 : 0))
-            : i === 3 ? (sy.banger * 2.1 + sy.balance * 25)
-            : (sy.banger * 1.05 + (A.value + B.value) * 0.95 + (A.local || B.local ? 13 : 0));
-          sc += (Math.random() - 0.5) * 6;
+          const sy = boutSynergy(A.id, B.id, i, venue, i === 0, true);
+          const champHead = (A.isChamp || B.isChamp) ? 18 : 0;
+          let sc = i === 0 ? (sy.hype * 2.5 + (sy.autoTitle ? 34 : 0) + champHead + (A.local || B.local ? 18 : 0))
+            : i === 1 ? (sy.hype * 1.9 + (sy.autoTitle ? 20 : 0) + sy.banger * 0.5 + (A.local || B.local ? 14 : 0))
+            : (i === 4 || i === 5) ? (sy.banger * 2.2 + sy.balance * 24 + (A.local || B.local ? 12 : 0))
+            : i <= 3 ? (sy.hype * 1.3 + sy.banger * 1.1 + (A.local || B.local ? 12 : 0))
+            : ((A.value + B.value) * 1.15 + sy.banger * 0.9 + (A.local || B.local ? 14 : 0));
+          sc += (Math.random() - 0.5) * 8;
           if (sc > bestScore) { bestScore = sc; bestPair = [A, B, dv, sy.autoTitle]; }
         }
       }
@@ -441,10 +497,10 @@ export function generateFightWeek() {
     sl.wA = champBout ? lim : lim + (Math.random() < 0.65 ? 0.5 : 0);
     sl.wB = champBout ? lim : lim + (Math.random() < 0.65 ? 0.5 : 0);
 
-    // Coletiva de Imprensa: encarada quente na luta principal ou revanche
+    // Coletiva de Imprensa: encarada quente nas duas lutas principais
     const sy = boutSynergy(sl.a, sl.b, idx, venue, sl.title);
-    if (idx === 0 || sy.hype >= 78) {
-      if (Math.random() < 0.55) {
+    if (idx <= 1 && (idx === 0 || sy.hype >= 80)) {
+      if (Math.random() < 0.45) {
         sl.hypeDelta = 6;
         events.push({
           kind: 'presser', idx,
@@ -454,9 +510,9 @@ export function generateFightWeek() {
       }
     }
 
-    // Risco realista de falha na balança (~11% por luta, maior se inativo ou veterano, exceto Pesados)
+    // Risco calibrado para card de 13 lutas (~2.2% por atleta => ~45% dos cards 100% limpos, ou 1-2 falhas na sexta)
     if (sl.div !== 'Heavyweight' && sl.div !== 'Catch Weight' && events.filter(x => x.kind === 'miss').length < 2) {
-      const riskA = 0.045 + ((anA.inact_m || 0) > 14 ? 0.03 : 0), riskB = 0.045 + ((anB.inact_m || 0) > 14 ? 0.03 : 0);
+      const riskA = 0.02 + ((anA.inact_m || 0) > 14 ? 0.015 : 0), riskB = 0.02 + ((anB.inact_m || 0) > 14 ? 0.015 : 0);
       const r = Math.random();
       if (r < riskA || (r >= riskA && r < riskA + riskB)) {
         const side = r < riskA ? 'a' : 'b', missLbs = +(1.5 + Math.random() * 2.5).toFixed(1);
@@ -711,7 +767,7 @@ export function simulateBoutRealistic(slot, slotIdx = 0, venue = getVenue()) {
   rating = Math.max(24, Math.min(99, Math.round(rating)));
 
   const def = SLOT_DEFS[MM_STATE.format][slotIdx] || { heatMult: 1 };
-  let heatDelta = Math.round(((rating - 60) * 0.36 + (isFinish && (winner === 'a' ? homeA : homeB) ? 7 : 0)) * def.heatMult);
+  let heatDelta = Math.round(((rating - 60) * 0.25 + (isFinish && (winner === 'a' ? homeA : homeB) ? 5 : 0)) * def.heatMult);
   if (heatDelta < 0) heatDelta = Math.round(heatDelta * venue.crowdStrict);
   const isUpset = (winner === 'a' && pA <= 0.36) || (winner === 'b' && pA >= 0.64);
   if (isUpset && isFinish) heatDelta += 5;
@@ -736,23 +792,30 @@ export function evaluateEventFinances() {
     (cur.r.rating + cur.sy.balance * 8) > (best.r.rating + best.sy.balance * 8) ? cur : best
   );
 
-  // 2) 2x POTN (Performance da Noite): melhores interrupções (KO/SUB) fora da FOTN (ou melhores performances gerais)
+  // 2) 2x POTN (Performance da Noite — $100k padrão 2026): melhores interrupções (KO/SUB) fora da FOTN
   const potnCands = done
     .filter(x => x.i !== fotnPick.i && !(x.s.weighMiss && x.s.weighMiss.choice === 'fine' && x.s.weighMiss.side === x.r.winner))
     .sort((a, b) => ((b.r.isFinish ? 30 : 0) + b.r.rating + (b.r.isUpset ? 8 : 0)) - ((a.r.isFinish ? 30 : 0) + a.r.rating + (a.r.isUpset ? 8 : 0)));
   const potnIds = potnCands.slice(0, 2).map(x => ({ idx: x.i, id: x.r.wId, method: x.r.tech || x.r.method, rd: x.r.endRd }));
 
-  const bonusEach = MM_STATE.bonusTier || 50; // $50k ou $100k
-  const bonusCount = 2 + potnIds.length; // 2 lutadores da FOTN + até 2 POTN
-  const bonusTotal = bonusEach * bonusCount;
+  // 3) Novo Bônus Oficial UFC 2026 ($25k Finish Bonus): todo vencedor por KO/TKO ou SUB fora dos prêmios de $100k (e que bateu o peso)
+  const mainAwardFighters = new Set([fotnPick.s.a, fotnPick.s.b, ...potnIds.map(p => p.id)]);
+  const finBonuses = done
+    .filter(x => x.r.isFinish && !mainAwardFighters.has(x.r.wId) && !(x.s.weighMiss && x.s.weighMiss.choice === 'fine' && x.s.weighMiss.side === x.r.winner))
+    .map(x => ({ idx: x.i, id: x.r.wId, method: x.r.tech || x.r.method, rd: x.r.endRd }));
 
-  // Nota Crítica Ponderada (ancorada pelo Main Event + Co-Main + Calor Final da Arena + bônus de $100k)
+  const FINISH_BONUS = 25; // $25k por interrupção extra (regra oficial 2026)
+  const bonusEach = MM_STATE.bonusTier || 100; // $100k padrão 2026 ou $300k Noite de Gala
+  const bonusCount = 2 + potnIds.length; // 2 lutadores da FOTN + até 2 POTN
+  const bonusTotal = bonusEach * bonusCount + finBonuses.length * FINISH_BONUS;
+
+  // Nota Crítica Ponderada (ancorada pelo Main Event + Co-Main + Calor Final da Arena + Gala $300k)
   let wCrit = 0, wTot = 0;
   for (const x of done) { wCrit += x.r.rating * x.def.w; wTot += x.def.w; }
   const critAvg = wTot ? wCrit / wTot : 60;
   const mainR = MM_STATE.slots[0]?.res;
   const mainAnchor = mainR ? (mainR.rating - 65) * 0.18 : 0; // Main Event quente salva o show; ruim pesa!
-  const heatBonus = (MM_STATE.crowdHeat - 60) * 0.14 + (bonusEach === 100 ? 4 : 0);
+  const heatBonus = (MM_STATE.crowdHeat - 60) * 0.14 + (bonusEach === 300 ? 5 : 0);
   const finalScore = Math.max(25, Math.min(100, Math.round(critAvg * 0.58 + sum.paperHype * 0.34 + mainAnchor + heatBonus)));
   const grade = finalScore >= 92 ? 'S+' : finalScore >= 85 ? 'S' : finalScore >= 77 ? 'A' : finalScore >= 68 ? 'B' : finalScore >= 58 ? 'C' : 'D';
 
@@ -794,7 +857,7 @@ export function evaluateEventFinances() {
 
   return {
     finalScore, grade, critAvg: Math.round(critAvg), paperHype: sum.paperHype,
-    fotnIdx: fotnPick.i, potnIds, bonusEach, bonusTotal,
+    fotnIdx: fotnPick.i, potnIds, finBonuses, finishBonusEach: FINISH_BONUS, bonusEach, bonusTotal,
     attendance, sellPct: sum.sellPct, gateRev, ppvBuys, mediaRev, siteFee, totalRev,
     salaryCost, venueCost, totalCost, netProfit, prestigeDelta, quotes
   };
@@ -844,17 +907,19 @@ function heatChartSvg(log) {
 function shareEventPoster() {
   const fin = MM_STATE.fin, venue = getVenue(), defs = SLOT_DEFS[MM_STATE.format];
   if (!fin) return;
+  const nSlots = MM_STATE.slots.filter(s => s.res).length;
+  const rowStep = 94, H = Math.max(1440, 470 + nSlots * rowStep + 95);
   const c = document.createElement('canvas');
-  c.width = 1080; c.height = 1440;
+  c.width = 1080; c.height = H;
   const x = c.getContext('2d');
   const FD = '"Cinzel",Georgia,serif', FB = '"Plus Jakarta Sans",Arial,sans-serif';
 
   // Fundo Códice Obsidiana & Bronze
-  const g = x.createLinearGradient(0, 0, 0, 1440);
+  const g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#17120d'); g.addColorStop(0.5, '#100d0a'); g.addColorStop(1, '#1a120d');
-  x.fillStyle = g; x.fillRect(0, 0, 1080, 1440);
-  x.strokeStyle = '#5a4731'; x.lineWidth = 3; x.strokeRect(28, 28, 1024, 1384);
-  x.strokeStyle = '#d4a64a'; x.lineWidth = 1.5; x.strokeRect(40, 40, 1000, 1360);
+  x.fillStyle = g; x.fillRect(0, 0, 1080, H);
+  x.strokeStyle = '#5a4731'; x.lineWidth = 3; x.strokeRect(28, 28, 1024, H - 56);
+  x.strokeStyle = '#d4a64a'; x.lineWidth = 1.5; x.strokeRect(40, 40, 1000, H - 80);
 
   x.textAlign = 'center';
   x.fillStyle = '#d4a64a'; x.font = `700 28px ${FD}`;
@@ -883,35 +948,35 @@ function shareEventPoster() {
   x.fillStyle = '#9e8e77'; x.font = `500 22px ${FB}`;
   x.fillText(`Gate $${fin.gateRev.toLocaleString('en-US')}k${fin.ppvBuys ? ` · PPV ${fin.ppvBuys.toLocaleString('en-US')}k` : ''}`, 970, 354);
 
-  // Lista de Lutas e Resultados
-  let y = 455;
+  // Lista de Lutas e Resultados (13 lutas)
+  let y = 450;
   MM_STATE.slots.forEach((sl, i) => {
     const r = sl.res; if (!r) return;
     const wN = S.F.get(r.wId)?.name || r.wId, lN = S.F.get(r.lId)?.name || r.lId;
-    x.fillStyle = i === 0 ? '#261d12' : '#1a1510';
-    x.fillRect(75, y - 38, 930, 122);
-    x.strokeStyle = i === 0 ? '#d4a64a' : '#3a2f22';
-    x.strokeRect(75, y - 38, 930, 122);
+    x.fillStyle = i === 0 ? '#261d12' : i < 5 ? '#1d1711' : '#16120e';
+    x.fillRect(75, y - 30, 930, 82);
+    x.strokeStyle = i === 0 ? '#d4a64a' : i < 5 ? '#5a4731' : '#3a2f22';
+    x.strokeRect(75, y - 30, 930, 82);
 
     x.textAlign = 'left';
-    x.fillStyle = '#d4a64a'; x.font = `700 20px ${FD}`;
-    x.fillText(`${(S.pt ? defs[i].tierPt : defs[i].tierEn).replace(/^[^\wÀ-ÿ]+/, '')} · ${sl.div}${sl.title ? ' · CINTURÃO' : ''}`, 100, y - 8);
-    x.fillStyle = '#ede5d4'; x.font = `700 28px ${FB}`;
-    x.fillText(`${wN}  venceu  ${lN}`, 100, y + 32);
-    x.fillStyle = '#9e8e77'; x.font = `500 21px ${FB}`;
-    x.fillText(`${r.tech || r.method} · R${r.endRd} (${r.endTime})${r.cardsStr ? ` [${r.cardsStr}]` : ''}${i === fin.fotnIdx ? '  🔥 FOTN' : ''}`, 100, y + 64);
+    x.fillStyle = '#d4a64a'; x.font = `700 16px ${FD}`;
+    x.fillText(`#${i + 1} ${(S.pt ? defs[i].tierPt : defs[i].tierEn).replace(/^[^\wÀ-ÿ]+/, '')} · ${sl.div}${sl.title ? ' · CINTURÃO' : ''}`, 96, y - 8);
+    x.fillStyle = '#ede5d4'; x.font = `700 23px ${FB}`;
+    x.fillText(`${wN}  venceu  ${lN}`, 96, y + 19);
+    x.fillStyle = '#9e8e77'; x.font = `500 17px ${FB}`;
+    x.fillText(`${r.tech || r.method} · R${r.endRd} (${r.endTime})${r.cardsStr ? ` [${r.cardsStr}]` : ''}${i === fin.fotnIdx ? '  🔥 FOTN' : ''}`, 96, y + 42);
 
     x.textAlign = 'right';
-    x.fillStyle = '#f0cf85'; x.font = `800 32px ${FD}`;
-    x.fillText(`${r.rating}`, 980, y + 32);
-    x.fillStyle = '#9e8e77'; x.font = `500 18px ${FB}`;
-    x.fillText('/100', 980, y + 58);
-    y += 140;
+    x.fillStyle = '#f0cf85'; x.font = `800 28px ${FD}`;
+    x.fillText(`${r.rating}`, 982, y + 20);
+    x.fillStyle = '#9e8e77'; x.font = `500 15px ${FB}`;
+    x.fillText('/100', 982, y + 40);
+    y += rowStep;
   });
 
   x.textAlign = 'center';
-  x.fillStyle = '#9e8e77'; x.font = `600 22px ${FB}`;
-  x.fillText('joaogbbss.github.io/ufc-sumula · #/jogos/matchmaker', 540, 1378);
+  x.fillStyle = '#9e8e77'; x.font = `600 21px ${FB}`;
+  x.fillText('joaogbbss.github.io/ufc-sumula · #/jogos/matchmaker', 540, H - 56);
 
   c.toBlob(b => {
     if (!b) return;
@@ -962,7 +1027,7 @@ function renderBuildPhase(sum) {
   <div class="ctl" style="margin-bottom:.65rem">
     <label>${T('Event Title', 'Nome Oficial do Evento')}<input id="mm-evname" type="text" value="${esc(MM_STATE.evName)}" placeholder="${T('e.g. UFC 336: Oliveira vs. Makhachev 2', 'ex.: UFC 336: Oliveira vs. Makhachev 2')}"></label>
     <label>${T('Game Mode', 'Modo de Jogo')}<select data-mm-cfg="mode"><option value="career"${!isSand ? ' selected' : ''}>💼 ${T('Promoter Career (Salary Cap & P&L)', 'Carreira Promoter (Teto & Finanças)')}</option><option value="sandbox"${isSand ? ' selected' : ''}>♾️ ${T('Sandbox Dream Promoter (No Cap + All Eras)', 'Sandbox Livre (Sem Teto + Todas as Eras)')}</option></select></label>
-    <label>${T('Broadcast Format', 'Formato de Transmissão')}<select data-mm-cfg="format"><option value="ppv"${MM_STATE.format === 'ppv' ? ' selected' : ''}>👑 ${T('Numbered PPV (6 Bouts)', 'PPV Numerado (6 Lutas)')}</option><option value="fn"${MM_STATE.format === 'fn' ? ' selected' : ''}>📺 ${T('Fight Night (5 Bouts)', 'Fight Night (5 Lutas)')}</option></select></label>
+    <label>${T('Broadcast Format', 'Formato de Transmissão')}<select data-mm-cfg="format"><option value="ppv"${MM_STATE.format === 'ppv' ? ' selected' : ''}>👑 ${T('Numbered PPV (13 Bouts: 5 Main + 4 Prelim + 4 Early)', 'PPV Numerado (13 Lutas: 5 Main + 4 Prelim + 4 Early)')}</option><option value="fn"${MM_STATE.format === 'fn' ? ' selected' : ''}>📺 ${T('Fight Night (13 Bouts: 5 Main + 4 Prelim + 4 Early)', 'Fight Night (13 Lutas: 5 Main + 4 Prelim + 4 Early)')}</option></select></label>
     ${isSand ? `<label>${T('Fighter Pool Era', 'Elenco Disponível')}<select data-mm-cfg="era"><option value="active"${MM_STATE.eraScope === 'active' ? ' selected' : ''}>🟢 ${T('Current UFC Roster', 'Roster UFC Atual')}</option><option value="all"${MM_STATE.eraScope === 'all' ? ' selected' : ''}>🏛️ ${T('All-Time UFC Legends + Active', 'Todas as Eras / Lendas + Ativos')}</option></select></label>` : ''}
   </div>
   <div class="mm-venues">${VENUES.map(v => `<button type="button" class="mm-ven${v.id === venue.id ? ' on' : ''}" data-mm-ven="${v.id}">
@@ -993,7 +1058,14 @@ function renderBuildPhase(sum) {
       </div>`;
     };
 
-    return `<div class="mm-slot ${def.cls}${ap.idx === i ? ' pick-on' : ''}">
+    const secHdr = i === 0
+      ? `<div style="font:800 .8rem var(--d);letter-spacing:.1em;text-transform:uppercase;color:var(--gd);margin:.2rem 0 .45rem">🏆 ${T('Main Card (5 Bouts)', 'Card Principal (5 Lutas)')}</div>`
+      : i === 5
+        ? `<div style="font:800 .8rem var(--d);letter-spacing:.1em;text-transform:uppercase;color:var(--gd2);margin:1rem 0 .45rem;padding-top:.55rem;border-top:1px solid var(--ln)">📺 ${T('Televised Prelims (4 Bouts)', 'Card Preliminar Televisionado (4 Lutas)')}</div>`
+        : i === 9
+          ? `<div style="font:800 .8rem var(--d);letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:1rem 0 .45rem;padding-top:.55rem;border-top:1px solid var(--ln)">🌅 ${T('Early Prelims / Fight Pass (4 Bouts)', 'Early Prelims / Fight Pass (4 Lutas)')}</div>`
+          : '';
+    return `${secHdr}<div class="mm-slot ${def.cls}${ap.idx === i ? ' pick-on' : ''}">
       <div class="mm-slot-hd">
         <span class="mm-tier">${esc(S.pt ? def.tierPt : def.tierEn)}</span>
         <div style="display:flex;gap:.28rem;align-items:center;flex-wrap:wrap">
@@ -1035,7 +1107,7 @@ function renderBuildPhase(sum) {
     <div class="mm-pool">${pool.slice(0, 45).map(m => {
       const f = S.F.get(m.id) || {}, an = S.an?.fighters?.[m.id] || {};
       const tooExp = !isSand && m.cost > remBudget;
-      const preview = partnerMkt ? boutSynergy(ap.side === 'a' ? m.id : lockedPartner, ap.side === 'a' ? lockedPartner : m.id, ap.idx, venue, curSlot?.title) : null;
+      const preview = partnerMkt ? boutSynergy(ap.side === 'a' ? m.id : lockedPartner, ap.side === 'a' ? lockedPartner : m.id, ap.idx, venue, curSlot?.title, true) : null;
       const rkBadge = m.isChamp ? '👑 C' : m.rank != null ? '#' + m.rank : 'OVR ' + m.ovr;
       return `<button type="button" class="mm-frow" data-mm-pick="${m.id}" ${tooExp ? 'disabled' : ''}>
         ${av(m.id, f.name, 'sm')}
@@ -1064,7 +1136,7 @@ function renderBuildPhase(sum) {
       <div class="card" style="padding:.85rem 1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.7rem;border-left:3px solid ${allBooked && !overCap ? 'var(--win)' : 'var(--gd)'}">
         <div>
           <b>${allBooked ? (overCap ? T('Payroll exceeds arena cap!', 'Folha salarial acima do teto da arena!') : T('Card locked & sanctioned!', 'Card completo e homologado pela Comissão!')) : T(`Complete all ${defs.length} bouts to launch Fight Night.`, `Escale todas as ${defs.length} lutas para iniciar o evento.`)}</b>
-          <div class="mu sm">${T('Tip: Put an explosive Banger in the PPV Opener (#4) and a huge Draw in the Main Event (#1).', 'Dica tática: Coloque um Banger na Abertura do Card Principal e estrelas ou cinturão no Main Event.')}</div>
+          <div class="mu sm">${T('Tip: Put an explosive Banger in the Main Card Opener (#5) & Featured Prelim (#6), prospects on Early Prelims (#10–13), and Superstars in the Main Event (#1).', 'Dica tática: Coloque Bangers na Abertura do Main Card (#5) e Featured Prelim (#6), prospectos no Early Prelim (#10–13) e estrelas/cinturão no Main Event (#1).')}</div>
         </div>
         <button type="button" style="background:linear-gradient(180deg,var(--gd2),var(--gd));color:var(--ink-on-gd);font-weight:800;padding:.6rem 1.15rem" data-mm-act="launch" ${allBooked && !overCap ? '' : 'disabled'}>
           🔥 ${MM_STATE.dramaOn ? T('Start Fight Week & Weigh-Ins →', 'Iniciar Semana da Luta & Pesagem →') : T('Go Live to Fight Night →', 'Iniciar Transmissão Ao Vivo →')}
@@ -1135,7 +1207,8 @@ function renderLiveAndPostPhase() {
     </div>
     ${!allDone ? `<div class="acts" style="margin:.65rem 0 0">
       <button type="button" style="background:linear-gradient(180deg,var(--gd2),var(--gd));color:var(--ink-on-gd);font-weight:800" data-mm-act="simnext">▶ ${T('Simulate Next Bout', 'Simular Próxima Luta')}: ${esc(lastName(S.F.get(MM_STATE.slots[nextSlotIdx].a)?.name))} vs. ${esc(lastName(S.F.get(MM_STATE.slots[nextSlotIdx].b)?.name))}</button>
-      <button type="button" data-mm-act="simall">⏩ ${T('Simulate Entire Night', 'Simular Noite Inteira')}</button>
+      ${nextSlotIdx >= 5 ? `<button type="button" data-mm-act="simprelims">⏭️ ${T('Fast-Forward Prelims (Jump to Main Card)', 'Simular Preliminares (Ir ao Card Principal)')}</button>` : ''}
+      <button type="button" data-mm-act="simall">⏩ ${T('Simulate Entire Night (13 Bouts)', 'Simular Noite Inteira (13 Lutas)')}</button>
     </div>` : ''}
   </div>`;
 
@@ -1154,8 +1227,8 @@ function renderLiveAndPostPhase() {
           </div>
         </div>
         <div class="acts" style="margin:0">
-          <button type="button" class="pk${fin.bonusEach === 50 ? ' on' : ''}" data-mm-bonus="50">💰 Bônus $50k</button>
-          <button type="button" class="pk${fin.bonusEach === 100 ? ' on' : ''}" data-mm-bonus="100">💎 Mega-Bônus $100k (+4 Nota)</button>
+          <button type="button" class="pk${fin.bonusEach === 100 ? ' on' : ''}" data-mm-bonus="100">💰 ${T('2026 Standard ($100k + $25k/Fin)', 'Padrão 2026 ($100k + $25k/Fin)')}</button>
+          <button type="button" class="pk${fin.bonusEach === 300 ? ' on' : ''}" data-mm-bonus="300">💎 ${T('Mega-Gala ($300k + $25k/Fin · +5)', 'Gala $300k (+5 Nota)')}</button>
           <button type="button" style="background:var(--gd);color:var(--ink-on-gd);font-weight:700" data-mm-act="poster">🖼️ ${T('Download Official Poster PNG', 'Baixar Pôster Oficial PNG')}</button>
         </div>
       </div>
@@ -1173,7 +1246,7 @@ function renderLiveAndPostPhase() {
           ${fin.siteFee ? `<div class="mm-pl-row"><span>🏛️ Host City Site Fee</span><b class="up">+$${fin.siteFee.toLocaleString('en-US')}k</b></div>` : ''}
           <div class="mm-pl-row"><span>🥊 ${T('Fighter Payroll', 'Folha de Bolsas dos Lutadores')}</span><b class="dn">−$${fin.salaryCost.toLocaleString('en-US')}k</b></div>
           <div class="mm-pl-row"><span>🏟️ ${T('Arena Rent & Production', 'Aluguel & Produção da Arena')}</span><b class="dn">−$${fin.venueCost.toLocaleString('en-US')}k</b></div>
-          <div class="mm-pl-row"><span>🔥 ${T('Fight Night Bonuses', 'Bônus da Noite')} (${2 + fin.potnIds.length}× $${fin.bonusEach}k)</span><b class="dn">−$${fin.bonusTotal.toLocaleString('en-US')}k</b></div>
+          <div class="mm-pl-row"><span>🔥 ${T('Night & Finish Bonuses', 'Bônus da Noite + Finishes')} (${2 + fin.potnIds.length}× $${fin.bonusEach}k${fin.finBonuses.length ? ` + ${fin.finBonuses.length}× $25k` : ''})</span><b class="dn">−$${fin.bonusTotal.toLocaleString('en-US')}k</b></div>
           <div class="mm-pl-row"><span>${T('NET EVENT PROFIT', 'LUCRO LÍQUIDO DO EVENTO')}</span><b class="${fin.netProfit >= 0 ? 'up' : 'dn'}">${fin.netProfit >= 0 ? '+' : ''}$${fin.netProfit.toLocaleString('en-US')}k</b></div>
         </div>
 
@@ -1181,6 +1254,7 @@ function renderLiveAndPostPhase() {
           <b style="font:800 .88rem var(--d);color:var(--gd);text-transform:uppercase">🏅 ${T('Night Bonuses & Post-Fight Presser', 'Bônus da Noite & Coletiva')}</b>
           <p class="sm" style="margin:.45rem 0">🔥 <b>Fight of the Night ($${fin.bonusEach}k × 2):</b> ${esc(S.F.get(fotnSl.a)?.name)} vs. ${esc(S.F.get(fotnSl.b)?.name)} (${fotnSl.res.rating}/100)</p>
           ${fin.potnIds.map(p => `<p class="sm" style="margin:.35rem 0">💥 <b>Performance ($${fin.bonusEach}k):</b> ${esc(S.F.get(p.id)?.name)} (${esc(p.method)}, R${p.rd})</p>`).join('')}
+          ${fin.finBonuses.length ? `<p class="sm" style="margin:.35rem 0">🎯 <b>${T('Finish Bonuses ($25k each)', 'Bônus de Interrupção ($25k cada)')}:</b> ${fin.finBonuses.map(p => esc(lastName(S.F.get(p.id)?.name))).join(', ')}</p>` : ''}
           <div style="margin-top:.6rem;border-top:1px dashed var(--ln);padding-top:.5rem">
             ${fin.quotes.map(q => `<p class="sm mu" style="margin:.3rem 0">🎙️ “${esc(q)}”</p>`).join('')}
           </div>
@@ -1201,6 +1275,7 @@ function renderLiveAndPostPhase() {
     const fA = S.F.get(sl.a) || {}, fB = S.F.get(sl.b) || {};
     const isFotn = allDone && MM_STATE.fin?.fotnIdx === i;
     const isPotn = allDone && MM_STATE.fin?.potnIds.some(p => p.idx === i);
+    const isFin25 = allDone && MM_STATE.fin?.finBonuses?.some(p => p.idx === i);
     if (!r) {
       const isUpNext = i === nextSlotIdx;
       return `<div class="card fight" style="opacity:${isUpNext ? 1 : 0.65};border-color:${isUpNext ? 'var(--gd)' : 'var(--ln)'}">
@@ -1215,6 +1290,7 @@ function renderLiveAndPostPhase() {
           ${sl.title ? `<span class="tag">🏆 ${T('NEW/DEFENDED CHAMP', 'CINTURÃO')}</span>` : ''}
           ${isFotn ? `<span class="tag">🔥 FOTN $${MM_STATE.fin.bonusEach}k</span>` : ''}
           ${isPotn ? `<span class="tag" style="background:var(--win);color:#fff">💥 POTN $${MM_STATE.fin.bonusEach}k</span>` : ''}
+          ${isFin25 ? `<span class="tag ros-act">🎯 Finish $25k</span>` : ''}
           ${r.isUpset ? `<span class="tag" style="background:var(--cb);color:#fff">⚡ ${T('UPSET', 'ZEBRA')}</span>` : ''}
           ${r.controversy ? `<span class="tag ros-sus">👀 ${T('Controversial', 'Polêmica')}</span>` : ''}
           <span class="tag sty-tag">${T('Match Rating', 'Nota')} ${r.rating}/100 (${r.heatDelta >= 0 ? '+' : ''}${r.heatDelta}°)</span>
@@ -1434,6 +1510,7 @@ function wireMatchmakerEvents() {
     else if (act === 'backbuild') { MM_STATE.phase = 'build'; }
     else if (act === 'startnight') { startLiveNight(); }
     else if (act === 'simnext') { stepSimulateOne(); }
+    else if (act === 'simprelims') { const N = SLOT_DEFS[MM_STATE.format].length; while (MM_STATE.liveIdx < N - 5) stepSimulateOne(); }
     else if (act === 'simall') { const N = SLOT_DEFS[MM_STATE.format].length; while (MM_STATE.liveIdx < N) stepSimulateOne(); }
     else if (act === 'rematchcard') { startLiveNight(); const N = SLOT_DEFS[MM_STATE.format].length; while (MM_STATE.liveIdx < N) stepSimulateOne(); }
     else if (act === 'nextshow') {
@@ -1441,12 +1518,12 @@ function wireMatchmakerEvents() {
       MM_STATE.evName = '';
       MM_STATE.slots = makeEmptySlots(MM_STATE.format);
       MM_STATE.phase = 'build';
-      MM_STATE.bonusTier = 50;
+      MM_STATE.bonusTier = 100;
       autoBookCard();
     }
     else if (act === 'poster') { return shareEventPoster(); }
     else if (act === 'resetcareer') {
-      MM_STATE.career = { bank: 3500, prestige: 62, shows: 0, bestScore: 0, bestGate: 0, history: [] };
+      MM_STATE.career = { bank: 6500, prestige: 65, shows: 0, bestScore: 0, bestGate: 0, history: [] };
       saveCareer(MM_STATE.career);
     }
     drawMatchmaker();
