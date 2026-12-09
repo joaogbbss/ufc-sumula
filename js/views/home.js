@@ -51,8 +51,8 @@ export function vHome() {
   <p class="mu sm">${S.ev.length} ${T('events', 'eventos')} · ${S.fg.length.toLocaleString(S.pt ? 'pt-BR' : 'en-US')} ${T('fights', 'lutas')} · ${S.F.size.toLocaleString(S.pt ? 'pt-BR' : 'en-US')} ${T('fighters', 'lutadores')}</p>
   <div id="valter-col"></div>
   <div class="card" style="padding:.85rem 1.1rem;display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;border-left:3px solid var(--gd)">
-    <div><b>🎮 ${T('UFC Lab Games: Secret DNA & Matchmaker Mode', 'Games Súmula UFC: DNA Secreto & Modo Matchmaker')}</b><div class="mu sm">${T('Guess today’s mystery fighter from their tactical radar or build a 5-fight card under a salary cap.', 'Adivinhe o lutador do dia pelo radar tático ou monte um card de 5 lutas sob teto salarial.')}</div></div>
-    <a class="btn" style="background:var(--gd);color:#000" href="#/jogos">${T('Play now', 'Jogar agora')}</a>
+    <div><b>🎮 ${T('UFC Promoter Sim & Lab Games: Matchmaker War Room + Secret DNA', 'Simulador de Promoter & Games: War Room do Matchmaker + DNA Secreto')}</b><div class="mu sm">${T('Choose from 8 world arenas, manage fighter purses & weigh-in drama, and simulate round-by-round UFC cards — or play today’s Secret DNA.', 'Escolha entre 8 arenas mundiais, gerencie bolsas e pesagem e simule eventos completos round a round — ou jogue o DNA Secreto do dia.')}</div></div>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap"><a class="btn" style="background:linear-gradient(180deg,var(--gd2),var(--gd));color:var(--ink-on-gd);font-weight:800" href="#/jogos/matchmaker">🏟️ ${T('Matchmaker War Room', 'War Room Matchmaker')}</a><a class="btn" href="#/jogos/dna">🧬 ${T('Secret DNA', 'DNA Secreto')}</a></div>
   </div>
   ${upHtml}
   <h2>${T('Current UFC Champions', 'Campeões Atuais do UFC')}</h2>
