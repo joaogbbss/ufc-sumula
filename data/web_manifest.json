@@ -1,8 +1,8 @@
 {
  "v": 1,
- "generated": "2026-12-13T01:08:52Z",
- "n_fights": 9035,
- "n_events": 800,
+ "generated": "2026-12-13T05:09:37Z",
+ "n_fights": 9048,
+ "n_events": 801,
  "years": [
   "1993",
   "1994",
@@ -240,26 +240,26 @@
   },
   "2026": {
    "file": "fights_chunks/2026.json",
-   "n_fights": 533,
-   "bytes": 1296904,
-   "sha256": "a73a1175846ef373caf6f0ce7cbaf9c67a3244ad720df980b6adee4c0aff0d04"
+   "n_fights": 546,
+   "bytes": 1327861,
+   "sha256": "800c7f062ec4337ec7010de917542b253a9c0cad3bb748db5a3e065069f58a04"
   }
  },
  "files": {
   "fights_index.json": {
-   "bytes": 3796967,
-   "sha256": "b60e7bc96d33a96cf403cb780442aeb3346f2d53ed236b4f13ad7c1918a6f792",
-   "n_fights": 9035
+   "bytes": 3802392,
+   "sha256": "e8c4824eead3f8a6e89d5d2b7215c93c3fb209900b6ace245d10468cadee4511",
+   "n_fights": 9048
   },
   "model_features.json": {
-   "bytes": 438373,
-   "sha256": "926d9ed4e2ccfd159668a39aa56b6748725ed1296e0389706a28e17536d0aff2",
-   "n_fights": 9035
+   "bytes": 439020,
+   "sha256": "157d57a692dba1574fbd00608b38b28425e52f699f7209d445db22884d58d866",
+   "n_fights": 9048
   },
   "lab_aggregates.json": {
-   "bytes": 87061,
-   "sha256": "378fe52369dc1d1c7b170adc14d7cfc34bf57ca755aea8670377222817135d3c",
-   "judge_pool": 4091
+   "bytes": 87174,
+   "sha256": "e804b89ba5087e20a65b7439a0c4f9cd9f2a194db09da1a5f8054858c769ec15",
+   "judge_pool": 4097
   }
  }
 }
