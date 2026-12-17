@@ -11,7 +11,7 @@
  * envia {type:'SKIP_WAITING'}; só aí ele chama skipWaiting() e, no
  * controllerchange, a página recarrega (js/main.js + js/ui.js).
  */
-const CACHE = 'sumula-ufc-v20';
+const CACHE = 'sumula-ufc-v21';
 const SHELL = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const SHELL = [
   './js/views/events.js',
   './js/views/fighters.js',
   './js/views/rankings.js',
+  './js/views/bridge.js',
   './js/views/sim.js',
   './js/views/ideal.js',
   './js/views/lab.js',

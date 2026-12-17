@@ -13,6 +13,7 @@ import { vHome } from './views/home.js';
 import { vIdeal } from './views/ideal.js';
 import { vAudit, vLab, vSobre } from './views/lab.js';
 import { vRank } from './views/rankings.js';
+import { vBridge } from './views/bridge.js';
 import { vSim } from './views/sim.js';
 import { setStudioTab } from './views/studio.js';
 import { vMatchmaker } from './views/games.js';
@@ -29,6 +30,7 @@ export const PILLARS = [
   { key: 'lutadores', icon: 'fighters', label: () => T('Fighters', 'Lutadores'), items: [
     ['lutadores', () => T('Profiles', 'Fichas')],
     ['lutadores/rankings', () => 'Rankings'],
+    ['lutadores/ponte', () => T('Bridge of Glory', 'Ponte da Glória')],
     ['lutadores/roster', () => T('UFC Roster', 'Roster UFC')],
     ['lutadores/radar', () => T('Radar & Prospects', 'Radar & Prospectos')],
     ['lutadores/academias', () => T('Gyms', 'Academias')],
@@ -100,6 +102,7 @@ const VIEWS = {
   'central/sherdog': (...a) => window.XV.sherdog(...a),
   'lutadores': () => vFighters(),
   'lutadores/rankings': () => vRank(),
+  'lutadores/ponte': (...a) => vBridge(...a.map(decodeURIComponent)),
   'lutadores/roster': () => extrasTab('ros'),
   'lutadores/radar': () => extrasTab('radar'),
   'lutadores/academias': () => extrasTab('cp'),
