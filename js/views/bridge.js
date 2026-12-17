@@ -23,10 +23,14 @@ function threats(an, pool) {
   const cand = [
     { p: pct('k100'), t: T('Heavy hands', 'Mão pesada'), d: `${an.kd || 0} knockdowns · DLI ${an.dli ?? '—'}` },
     { p: pct('sub15'), t: T('Submission threat', 'Ameaça de finalização'), d: `${(an.sub15 ?? 0).toFixed(2)} ${T('att/15min', 'tent./15min')} · ${an.w?.[1] || 0} ${T('subs', 'finalizações')}` },
-    { p: pct('gt'), t: T('Ground danger', 'Perigo no solo'), d: `${(an.gt ?? 0).toFixed(1)}/min` },
+    /* gt = dano por minuto de controle: striker que só bate no solo após
+       knockdown (Poatan: 59 golpes em 2,7 min de controle) infla a métrica.
+       Selo de solo exige volume de grappling de verdade. */
+    { p: pct('gt') * ((an.sub15 ?? 0) >= 0.8 || (an.opa_g ?? 0) > 0.5 || (an.w?.[1] || 0) >= 2 ? 1 : 0.25),
+      t: T('Ground danger', 'Perigo no solo'), d: `${(an.gt ?? 0).toFixed(1)}/min` },
     { p: pct('opa_s'), t: T('Adjusted striking', 'Trocação ajustada'), d: `OPA™ ${(an.opa_s ?? 0) >= 0 ? '+' : ''}${an.opa_s ?? 0}/min` },
     { p: pct('chin'), t: T('Granite chin', 'Queixo de granito'), d: `${T('Chin index', 'Índice de queixo')} ${an.chin ?? '—'}/100` },
-    { p: pct('stam'), t: T('Endless cardio', 'Cardio infinito'), d: `${Math.round((an.stam ?? 0) * 100)}%` },
+    { p: pct('stam'), t: T('Endless cardio', 'Cardio infinito'), d: `${Math.min(100, Math.round((an.stam ?? 0) * 100))}%` },
     { p: pct('fin'), t: T('Finisher', 'Definidor'), d: `${Math.round((an.fin ?? 0) * 100)}% ${T('of wins by finish', 'das vitórias por interrupção')}` },
     { p: pct('opa_g'), t: T('Wrestling pressure', 'Pressão de quedas'), d: `OPA™ ${(an.opa_g ?? 0) >= 0 ? '+' : ''}${an.opa_g ?? 0}/15min` },
   ].sort((a, b) => b.p - a.p);
