@@ -54,10 +54,16 @@ export function vBridge(divArg, entrantArg) {
     .filter(x => x.n >= P.min && (!cut || x.last >= cut) && isDivElig(x.id, dv, false, x.n) && (!S.ros || isOnRoster(x.id)))
     .map(x => ({ ...x, v: x.cur - physDecay(x.id).pen }))
     .sort((a, b) => b.v - a.v);
-  const top = pool.slice(0, 20);              // #1..#20
-  const gates = [...top].reverse();           // travessia: #20 -> #1
+  /* O campeão oficial é sempre o último portão (o trono), mesmo que o WHR
+     de outro seja maior: 19 portões do WHR Atual + o campeão no fim. */
+  const champId = S.urk?.divisions?.[dv]?.champ?.id;
+  const champRow = champId ? (pool.find(x => x.id === champId)
+    || (E.RM.get(champId) ? { ...E.RM.get(champId), v: E.RM.get(champId).cur - physDecay(champId).pen } : null)) : null;
+  const contenders = pool.filter(x => x.id !== champId).slice(0, champRow ? 19 : 20);
+  const top = champRow ? [champRow, ...contenders] : contenders; // trono + desafiantes
+  const gates = [...contenders].reverse().concat(champRow ? [champRow] : []); // #20..#2 -> campeão
   const ans = top.map(x => S.an?.fighters?.[x.id]).filter(Boolean);
-  const entrants = pool.slice(20, 70);
+  const entrants = pool.filter(x => x.id !== champId).slice(19, 70);
   const entrant = entrants.find(x => x.id === entrantArg) || null;
 
   /* Foto grande só quando existe OUTRA foto além do retrato 3x4 (headshot):
@@ -71,7 +77,7 @@ export function vBridge(divArg, entrantArg) {
   };
 
   const gateHtml = (x, gi) => {
-    const pos = 20 - gi, p = S.F.get(x.id) || {}, rk = S.urk?.fighters?.[x.id];
+    const pos = gi === 19 ? 1 : 20 - gi, p = S.F.get(x.id) || {}, rk = S.urk?.fighters?.[x.id];
     const tier = pos === 1 ? 'throne' : pos <= 5 ? 'marble' : pos <= 10 ? 'torch' : 'stone';
     const { portrait, big } = photos(x.id);
     return `<div class="fp-gate ${tier}" data-gi="${gi}">
@@ -117,7 +123,7 @@ export function vBridge(divArg, entrantArg) {
   let cur = -1, ticking = false;
 
   const panelHtml = gi => {
-    const x = gates[gi], pos = 20 - gi, p = S.F.get(x.id) || {}, an = S.an?.fighters?.[x.id];
+    const x = gates[gi], pos = gi === 19 ? 1 : 20 - gi, p = S.F.get(x.id) || {}, an = S.an?.fighters?.[x.id];
     const th = threats(an, ans), bw = bestWins(E, x.id);
     const wp = entrant ? 1 / (1 + Math.exp(-(entrant.v - x.v) / U)) : null;
     const next = gates[gi + 1];
@@ -152,7 +158,7 @@ export function vBridge(divArg, entrantArg) {
     bar.style.width = (prog * 100) + '%';
     if (gi !== cur) {
       cur = gi;
-      const pos = 20 - gi;
+      const pos = gi === 19 ? 1 : 20 - gi;
       label.textContent = pos === 1 ? T('The Throne', 'O Trono') : `${T('Gate', 'Portão')} ${gi + 1} · #${pos}`;
       count.textContent = `${gi + 1}/20`;
       panel.innerHTML = panelHtml(gi);

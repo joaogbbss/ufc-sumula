@@ -51,7 +51,19 @@ export function vRank() {
     /* na divisão: elegibilidade estrita (All-Time: >=4 lutas ou >=30m e >=50% da carreira em D; Atual: no Roster UFC + 18m em D ou ranqueado oficialmente em D) */
     const inDiv = x => isDivElig(x.id, dv, hist, x.n) && (hist || !S.ros || isOnRoster(x.id));
     const valOf = x => hist ? (dv === 'ALL' ? x.hs : divHs(x, dv)) : (x.cur - physDecay(x.id).pen);
-    const r = (p4 ? p4p(hist) : E.rows.filter(x => x.n >= P.min && (hist || !cut || x.last >= cut) && inDiv(x)).map(x => ({...x, v: valOf(x)}))).sort((a, b) => b.v - a.v).slice(0, 150);
+    let r = (p4 ? p4p(hist) : E.rows.filter(x => x.n >= P.min && (hist || !cut || x.last >= cut) && inDiv(x)).map(x => ({...x, v: valOf(x)}))).sort((a, b) => b.v - a.v).slice(0, 150);
+    /* O campeão oficial é sempre o último a ser batido: no WHR Atual da
+       divisão ele fica fixo no topo, mesmo que a nota de outro seja maior
+       (a posição WHR pura dele aparece no card). Histórico e P4P não mudam. */
+    if (!hist && !p4 && dv !== 'ALL') {
+      const champId = S.urk?.divisions?.[dv]?.champ?.id;
+      const ci = champId ? r.findIndex(x => x.id === champId) : -1;
+      if (ci > 0) { const [c] = r.splice(ci, 1); c.champ = true; c.whrPos = ci + 1; r.unshift(c); }
+      else if (ci === 0) r[0].champ = true;
+      else if (champId && E.RM.get(champId)) {
+        const c = { ...E.RM.get(champId) }; c.v = valOf(c); c.champ = true; r.unshift(c);
+      }
+    }
     /* linha extra: cartel na divisão escolhida, outras divisões e selo de provisório */
     const dline = x => {
       const g = DM.get(x.id); if (!g) return '';
@@ -68,7 +80,7 @@ export function vRank() {
       rank: r.slice(0, 60).map((x, i) => ({pos: i + 1, name: S.F.get(x.id)?.name || x.id, sub: `${x.w}-${x.l}-${x.d} UFC · ${fmt(x.last)}`, val: String(Math.round(x.v)), pct: hi === lo ? 1 : (x.v - lo) / (hi - lo)})),
       cols: [T('Pos', 'Pos'), T('Fighter', 'Lutador'), 'W', 'L', 'D', T('Last fight', 'Última luta'), hist ? T('All-time score', 'Pontuação histórica') : T('Rating', 'Nota')],
       rows: r.map((x, i) => [i + 1, S.F.get(x.id)?.name || x.id, x.w, x.l, x.d, x.last, Math.round(x.v)])}));
-    $('#rk').innerHTML = r.length ? r.map((x, i) => `<a class="card rk" href="#/fighter/${x.id}"><span class="ring"><span>${i + 1}</span></span><span class="nm">${S.me.fav[x.id] ? '★ ' : ''}${esc(S.F.get(x.id)?.name || x.id)} <button type="button" class="peek-btn" data-peek="${x.id}" title="${T('Quick peek', 'Inspeção rápida')}">◉</button><small>${x.w}-${x.l}-${x.d} UFC, ${T('last fight', 'última luta')} ${fmt(x.last)}${dline(x)}</small><i class="mb"><b style="width:${hi === lo ? 100 : (x.v - lo) / (hi - lo) * 100}%"></b></i></span><span class="rt">${p4 ? x.v.toFixed(2) + 'σ' : Math.round(x.v)}<small>${p4 ? esc(x.div) : hist ? `${T('peak rating', 'nota máxima')} ${Math.round(x.pk)} ${T('in', 'em')} ${x.pkd.slice(0, 4)}${x.cq + x.df ? `<br>${T('belt', 'cinturão')}: ${x.cq} ${T('won', 'conq.')}, ${x.df} ${T('def.', 'def.')}` : ''}` : `${T('peak', 'pico')} ${Math.round(x.pk)}`}</small></span></a>`).join('') : empty();
+    $('#rk').innerHTML = r.length ? r.map((x, i) => `<a class="card rk" href="#/fighter/${x.id}"><span class="ring"><span>${x.champ ? '👑' : i + 1}</span></span><span class="nm">${S.me.fav[x.id] ? '★ ' : ''}${esc(S.F.get(x.id)?.name || x.id)} <button type="button" class="peek-btn" data-peek="${x.id}" title="${T('Quick peek', 'Inspeção rápida')}">◉</button><small>${x.champ ? T('Official champion', 'Campeão oficial') + (x.whrPos ? ` · WHR #${x.whrPos}` : '') + ' · ' : ''}${x.w}-${x.l}-${x.d} UFC, ${T('last fight', 'última luta')} ${fmt(x.last)}${dline(x)}</small><i class="mb"><b style="width:${hi === lo ? 100 : (x.v - lo) / (hi - lo) * 100}%"></b></i></span><span class="rt">${p4 ? x.v.toFixed(2) + 'σ' : Math.round(x.v)}<small>${p4 ? esc(x.div) : hist ? `${T('peak rating', 'nota máxima')} ${Math.round(x.pk)} ${T('in', 'em')} ${x.pkd.slice(0, 4)}${x.cq + x.df ? `<br>${T('belt', 'cinturão')}: ${x.cq} ${T('won', 'conq.')}, ${x.df} ${T('def.', 'def.')}` : ''}` : `${T('peak', 'pico')} ${Math.round(x.pk)}`}</small></span></a>`).join('') : empty();
     $('#tn8').innerHTML = r.length >= 8 ? `<button id="t8" style="margin-top:.4rem">${T('Simulate an 8-fighter tournament (top 8 of this list)', 'Simular um torneio de 8 (top 8 desta lista)')}</button><div id="t8o"></div>` : '';
     const bt = $('#t8'); if (bt) bt.onclick = () => runT(r.slice(0, 8).map(x => x.id), 'ALL', hist);
   };
