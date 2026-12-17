@@ -156,6 +156,10 @@ def main():
     overrides = json.loads((DATA / "overrides.json").read_text(encoding="utf-8")) \
         if (DATA / "overrides.json").exists() else {}
     merges = (overrides or {}).get("merges", {}) or {}
+    div_overrides = (overrides or {}).get("div", {}) or {}
+    for f in fights:  # ex.: BMF segue a categoria dos lutadores envolvidos
+        if f.get("id") in div_overrides:
+            f["div"] = div_overrides[f["id"]]
 
     def mid(fid):
         return merges.get(fid, fid)

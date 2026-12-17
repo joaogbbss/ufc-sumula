@@ -98,7 +98,7 @@ TOURN_RE = re.compile(r"ultimate fighter|\btuf\b|road to ufc|tournament|ultimate
 
 def is_real_title(f):
     tt = (f.get("tt") or "").lower()
-    if TOURN_RE.search(tt):
+    if TOURN_RE.search(tt) or "bmf" in tt:
         return False
     return bool(f.get("title")) or "championship" in tt
 

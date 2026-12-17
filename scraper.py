@@ -169,14 +169,28 @@ TOURN_RE = re.compile(
 
 def is_ufc_title(title):
     t = (title or "").lower()
+    # BMF é cinturão simbólico, não da divisão: a luta segue a categoria dos
+    # lutadores, mas não conta como disputa/conquista do cinturão divisional.
+    if "bmf" in t:
+        return False
     return ("title" in t or "championship" in t) and not TOURN_RE.search(t)
 
 
-def division(title):
+def division(title, fighter_divs=()):
     t = title.replace("Catchweight", "Catch Weight").lower()
     if "superfight" in t:
         return "Open Weight"
-    return next((d for d in DIVS if d.lower() in t), "Outros")
+    d = next((d for d in DIVS if d.lower() in t), None)
+    if d:
+        return d
+    if "bmf" in t:
+        # "UFC BMF Title Bout" não traz a categoria no título: segue a
+        # categoria dos lutadores envolvidos (roster oficial). Se os dois
+        # estiverem em divisões diferentes, fica a do primeiro conhecido.
+        known = [x for x in fighter_divs if x in DIVS]
+        if known:
+            return known[0]
+    return "Outros"
 
 
 # ---------- páginas ufcstats ----------
@@ -262,7 +276,7 @@ def _norm_status(raw):
     return s
 
 
-def parse_fight(url, ev, order):
+def parse_fight(url, ev, order, fighters=None):
     s = get(full_url(url))
     ppl = []
     for p in s.select(".b-fight-details__person")[:2]:
@@ -297,7 +311,7 @@ def parse_fight(url, ev, order):
         "a": {"id": ppl[0]["id"], "name": ppl[0]["name"]},
         "b": {"id": ppl[1]["id"], "name": ppl[1]["name"]},
         "res": res,
-        "div": division(title),
+        "div": division(title, [(fighters or {}).get(p["id"], {}).get("roster_div") for p in ppl]),
         "title": is_ufc_title(title),
         "tt": title,
         "bonus": [i["src"].rsplit("/", 1)[-1].split(".")[0] for i in tl.select("img")] if tl else [],
@@ -630,7 +644,7 @@ def purge_espn(fighters):
             _clean_espn(d); d["espn_checked"] = False; n += 1
     return n
 
-def upcoming(limit=3):
+def upcoming(limit=3, fighters=None):
     soup = get(f"{BASE}/statistics/events/upcoming")
     evs, seen = [], set()
     for a in soup.select('a[href*="event-details"]'):
@@ -662,7 +676,7 @@ def upcoming(limit=3):
                 e["fights"].append({
                     "a": {"id": uid(fl[0]["href"]), "name": txt(fl[0])},
                     "b": {"id": uid(fl[1]["href"]), "name": txt(fl[1])},
-                    "div": division(cells),
+                    "div": division(cells, [(fighters or {}).get(uid(fl[i]["href"]), {}).get("roster_div") for i in (0, 1)]),
                     "title": is_ufc_title(cells)
                 })
     return evs
@@ -763,7 +777,7 @@ def main():
                 fid = ids[i]
                 if fid in fights and eid not in recent:
                     continue
-                f = parse_fight(u, e, i)
+                f = parse_fight(u, e, i, fighters)
                 if f:
                     new[fid] = f
             resolved = set(new) | {x for x in ids if x in fights and eid not in recent}
@@ -810,7 +824,7 @@ def main():
         print(f"Limpeza: {purge_espn(fighters)} lutadores com dados da ESPN não verificados zerados.")
     up, upids, up_ok = [], set(), False
     try:
-        up = upcoming()
+        up = upcoming(fighters=fighters)
         upids = {f[s]["id"] for e in up for f in e["fights"] for s in "ab"}
         up_ok = True
         print(f"Próximos eventos: {len(up)} ({sum(len(e['fights']) for e in up)} lutas)")

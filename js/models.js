@@ -20,7 +20,7 @@ export const TG = (t, won) => !t ? '' : ({
 
 export const TOURN_RE = /ultimate fighter|\btuf\b|road to ufc|tournament|ultimate ultimate|ultimate japan/i;
 
-export const isTitle = f => (!!f.title || /championship/i.test(f.tt || '')) && !TOURN_RE.test(f.tt || '');
+export const isTitle = f => (!!f.title || /championship/i.test(f.tt || '')) && !TOURN_RE.test(f.tt || '') && !/\bbmf\b/i.test(f.tt || ''); /* BMF segue a categoria, mas não é cinturão divisional */
 
 export function whr(L, P) {
   const w2 = (P.vol / U) ** 2, tau2 = 6.25;
@@ -162,8 +162,14 @@ export function dm() {
   return m;
 }
 
-/* divisão atual = a da luta mais recente em categoria oficial; principal = a com mais lutas */
+/* divisão atual = roster oficial do UFC (pega quem subiu/desceu de categoria
+   antes de estrear nela, ex.: Diego Lopes no peso-leve); sem roster, a da
+   luta mais recente em categoria oficial. Principal = a com mais lutas. */
 export function divOf(id, main) {
+  if (!main) {
+    const rd = S.F.get(id)?.roster_div;
+    if (rd && !NONSTD.has(rd)) return rd;
+  }
   const g = dm().get(id); if (!g) return '';
   let best = '', key = '';
   for (const [d, x] of g) {
@@ -176,7 +182,13 @@ export function divOf(id, main) {
 
 /* Regra estrita de elegibilidade por divisão (fim do Division Leakage):
    - Histórico (hist=true): mínimo de 4 lutas na divisão D (ou >=30 min E >=50% da carreira em D).
-   - Atual (hist=false): lutou na divisão D nos últimos 18 meses (e é sua divisão atual) OU está ranqueado oficialmente nela. */
+   - Atual (hist=false): a divisão do roster oficial manda. Quem mudou de
+     categoria entra na nova mesmo sem ter lutado nela ainda (a última luta
+     pode ter sido catchweight, que cai em "Outros" e não conta como
+     luta na divisão) e sai da antiga, mesmo que o ranking oficial ainda o
+     liste lá — a visão "Oficial" mostra o Top 15 como o UFC publica.
+     Sem roster_div, vale: ranqueado oficialmente em D, ou lutou em D nos
+     últimos 18 meses sem estar ranqueado em outra divisão. */
 export function isDivElig(id, dv, hist, totN) {
   if (!dv || dv === 'ALL') return true;
   const g = dm().get(id)?.get(dv);
@@ -185,6 +197,8 @@ export function isDivElig(id, dv, hist, totN) {
     const nTot = totN || S.an?.fighters?.[id]?.n || [...(dm().get(id)?.values() || [])].reduce((s, y) => s + y.n, 0) || 1;
     return g.n >= 4 || (g.min >= 30 && g.n / nTot >= 0.5);
   }
+  const rd = S.F.get(id)?.roster_div;
+  if (rd && !NONSTD.has(rd)) return rd === dv;
   const cut18 = new Date(Date.now() - 1.5 * YR).toISOString().slice(0, 10);
   const rkF = S.urk?.fighters?.[id];
   const offInDiv = rkF && rkF.cur_div === dv && rkF.cur_rank != null;
