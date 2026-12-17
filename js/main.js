@@ -48,7 +48,7 @@ export async function init() {
     const label = S.pt ? pt : en;
     // 'photos' é opcional: photos.json pode não existir ainda e photoOf()
     // faz fallback para a foto do scraper — não é falha do boot.
-    if (v == null && key !== 'photos') failed.push(label);
+    if (v == null && key !== 'photos' && key !== 'photos_big') failed.push(label);
     setProgress(doneN, BOOT_STEPS.length, (S.pt ? 'Carregando ' : 'Loading ') + label + '…', failed);
   }));
   // Índice enxuto (Fase 1) ou fallback para o fights.json completo.
@@ -64,6 +64,7 @@ export async function init() {
   S.modelFeatures = res.model_features || null;
   S.labAgg = res.lab_aggregates || null;
   const ev = res.events, fi = res.fighters, ov = res.overrides, meta = res.meta, up = res.upcoming, ph = res.photos, ros = res.roster, dd = res.decisions, urk = res.ufc_rankings, an = res.analytics;
+    S.big = res.photos_big || null;   // foto grande (corpo inteiro ufc.com), diferente do retrato
     S.pu = (ph && ph.photos) || null; S.rej = ph && ph.rej ? new Set(ph.rej) : null;   // fotos verificadas pelo photos.py
     S.ros = ros || null;
     S.dd = dd || null; S.urk = urk || null; S.an = an || null;

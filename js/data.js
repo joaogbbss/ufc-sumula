@@ -27,7 +27,7 @@ export const BOOT_STEPS = [
   ['events', 'eventos', 'events'], ['fights_index', 'lutas', 'fights'],
   ['fighters', 'lutadores', 'fighters'], ['overrides', 'correções', 'overrides'],
   ['meta', 'metadados', 'metadata'], ['upcoming', 'próximos eventos', 'upcoming events'],
-  ['photos', 'fotos', 'photos'], ['roster', 'plantel', 'roster'],
+  ['photos', 'fotos', 'photos'], ['photos_big', 'fotos grandes', 'big photos'], ['roster', 'plantel', 'roster'],
   ['decisions', 'decisões', 'decisions'], ['ufc_rankings', 'rankings oficiais', 'official rankings'],
   ['analytics', 'análises', 'analytics'], ['model_features', 'modelo de estatísticas', 'stats model'],
   ['lab_aggregates', 'agregados do Lab', 'Lab aggregates']
