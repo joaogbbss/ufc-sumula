@@ -54,71 +54,118 @@ export function vBridge(divArg, entrantArg) {
     .filter(x => x.n >= P.min && (!cut || x.last >= cut) && isDivElig(x.id, dv, false, x.n) && (!S.ros || isOnRoster(x.id)))
     .map(x => ({ ...x, v: x.cur - physDecay(x.id).pen }))
     .sort((a, b) => b.v - a.v);
-  const top = pool.slice(0, 20);
+  const top = pool.slice(0, 20);              // #1..#20
+  const gates = [...top].reverse();           // travessia: #20 -> #1
   const ans = top.map(x => S.an?.fighters?.[x.id]).filter(Boolean);
   const entrants = pool.slice(20, 70);
   const entrant = entrants.find(x => x.id === entrantArg) || null;
-  const winP = gate => entrant ? 1 / (1 + Math.exp(-(entrant.v - gate.v) / U)) : null;
 
-  const gateHtml = (x, i) => {
-    const pos = i + 1, p = S.F.get(x.id) || {}, an = S.an?.fighters?.[x.id];
-    const photo = photoOf(x.id), rk = S.urk?.fighters?.[x.id];
+  /* Foto grande só quando existe OUTRA foto além do retrato 3x4 (headshot):
+     foto verificada (S.pu) diferente da img da ficha. Sem outra, o lutador
+     aparece só no retrato 3x4 dentro do portão — nada de duplicar a mesma. */
+  const photos = id => {
+    const p = S.F.get(id) || {}, alt = S.pu?.[mid(id)] || null;
+    const portrait = p.img || alt || null;
+    const big = alt && portrait && alt !== portrait ? alt : null;
+    return { portrait, big };
+  };
+
+  const gateHtml = (x, gi) => {
+    const pos = 20 - gi, p = S.F.get(x.id) || {}, rk = S.urk?.fighters?.[x.id];
     const tier = pos === 1 ? 'throne' : pos <= 5 ? 'marble' : pos <= 10 ? 'torch' : 'stone';
-    const th = threats(an, ans), bw = bestWins(E, x.id), wp = winP(x);
-    const next = top[i - 1];
-    return `<section class="gate ${tier}" data-pos="${pos}">
-      <div class="gate-arch"><span>${pos === 1 ? '👑 ' + T('The Throne', 'O Trono') : T('Gate', 'Portão') + ' ' + (21 - pos) + ' · #' + pos}</span></div>
-      <article class="gate-card">
-        <div class="gate-photo">${photo ? `<img src="${esc(photo)}" alt="${esc(p.name || '')}" loading="lazy" onerror="this.remove()">` : `<span class="gate-ini">${esc(ini(p.name || '?'))}</span>`}
-          <div class="gate-shade"></div>
-          ${photo ? `<img class="gate-34" src="${esc(photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-          <div class="gate-id">
-            <h2>${esc(p.name || x.id)}</h2>
-            <p>${p.nick ? '“' + esc(p.nick) + '” · ' : ''}${x.w}-${x.l}-${x.d} UFC${p.country ? ' · ' + esc(p.country) : ''}${rk?.cur_rank != null ? ` · ${T('Official', 'Oficial')} ${rk.cur_rank === 0 ? '👑' : '#' + rk.cur_rank}` : ''}</p>
-          </div>
-          <div class="gate-whr"><b>${Math.round(x.v)}</b><small>WHR</small></div>
-        </div>
-        <div class="gate-body">
-          ${an?.sty ? `<p class="gate-style">${esc(styLabel(an.sty))}${p.team ? ' · ' + esc(p.team) : ''}</p>` : ''}
-          <div class="gate-threats">${th.map(t => `<span class="threat"><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span>`).join('')}</div>
-          ${bw.length ? `<div class="gate-wins"><h3>${T('Greatest wins', 'Maiores vitórias')}</h3>${bw.map(w => `<p><b>${esc(S.F.get(mid(w.o.id))?.name || w.o.name)}</b><span>${fmt(w.date)} · ${esc(w.method || '')} · ${T('rival then', 'rival na época')} ${w.q}</span></p>`).join('')}</div>` : ''}
-          <div class="gate-foot">
-            ${wp != null ? `<span class="gate-odds ${wp >= .5 ? 'up' : 'dn'}">${esc(S.F.get(entrant.id)?.name || '')}: <b>${Math.round(wp * 100)}%</b> ${T('to pass', 'pra passar')}</span>` : `<span class="mu sm">${T('Last fight', 'Última luta')} ${fmt(x.last)}</span>`}
-            ${next ? `<span class="mu sm">${T('Next gate', 'Próximo portão')}: +${Math.max(0, Math.round(next.v - x.v))} WHR</span>` : `<span class="mu sm">${T('End of the bridge', 'Fim da ponte')}</span>`}
-            <a class="btn" href="#/fighter/${x.id}">${T('Profile', 'Ficha')}</a>
-          </div>
-        </div>
-      </article>
-    </section>`;
+    const { portrait, big } = photos(x.id);
+    return `<div class="fp-gate ${tier}" data-gi="${gi}">
+      <div class="fp-frame">
+        <div class="fp-arch">${pos === 1 ? '👑 ' + T('The Throne', 'O Trono') : T('Gate', 'Portão') + ' ' + (gi + 1) + ' · #' + pos}</div>
+        <div class="fp-figure">${big
+          ? `<img class="big" src="${esc(big)}" alt="${esc(p.name || '')}" loading="lazy" onerror="this.remove()">`
+          : portrait
+            ? `<img class="portrait" src="${esc(portrait)}" alt="${esc(p.name || '')}" loading="lazy" onerror="this.remove()">`
+            : `<span class="fp-ini">${esc(ini(p.name || '?'))}</span>`}</div>
+        <div class="fp-name"><h2>${esc(p.name || x.id)}</h2>
+        <p>${p.nick ? '“' + esc(p.nick) + '” · ' : ''}${x.w}-${x.l}-${x.d} UFC · WHR <b>${Math.round(x.v)}</b>${rk?.cur_rank != null ? ` · ${T('Official', 'Oficial')} ${rk.cur_rank === 0 ? '👑' : '#' + rk.cur_rank}` : ''}</p></div>
+      </div>
+    </div>`;
   };
 
   M(`<div class="bridge-head">
       <h1>${T('Bridge of Glory', 'Ponte da Glória')}</h1>
-      <p class="mu">${T('Twenty gates stand between an entrant and glory. Cross them one by one, from #20 to the throne — WHR Current.', 'Vinte portões entre um entrante e a glória. Atravesse um por um, do #20 ao trono — WHR Atual.')}</p>
+      <p class="mu">${T('First person: scroll to walk the bridge, gate by gate, from #20 to the throne — WHR Current.', 'Primeira pessoa: role pra andar pela ponte, portão por portão, do #20 ao trono — WHR Atual.')}</p>
       <div class="ctl">
         <label>${T('Division', 'Divisão')}<select id="bdv">${DIVS.map(d => `<option${d === dv ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
         <label>${T('Entrant', 'Entrante')}<select id="bent"><option value="">${T('— just walk the bridge —', '— só atravessar —')}</option>${entrants.map(x => `<option value="${x.id}"${entrant && x.id === entrant.id ? ' selected' : ''}>${esc(S.F.get(x.id)?.name || x.id)} (${Math.round(x.v)})</option>`).join('')}</select></label>
       </div>
     </div>
-    <div class="bridge-progress"><i id="bprog"></i><span id="bgate">${T('Entrance', 'Entrada')}</span></div>
-    <div class="bridge">
-      <div class="bridge-start"><span>⚔️</span><p>${entrant ? `${esc(S.F.get(entrant.id)?.name || '')} ${T('steps onto the bridge.', 'pisa na ponte.')}` : T('The bridge begins.', 'A ponte começa.')}</p></div>
-      ${[...top].reverse().map((x, ri) => gateHtml(x, top.length - 1 - ri)).join('')}
-      <div class="bridge-end"><span>🏆</span><p>${T('Glory.', 'Glória.')}</p></div>
+    <div class="fp-wrap" id="fpwrap">
+      <div class="fp-stage" id="fpstage">
+        <div class="fp-glow"></div><div class="fp-deck"></div>
+        <div class="fp-rail l"></div><div class="fp-rail r"></div>
+        ${gates.map(gateHtml).join('')}
+        <div class="fp-hud"><span id="fplabel">${T('Entrance', 'Entrada')}</span><div class="fp-bar"><i id="fpbar"></i></div><span id="fpcount">0/20</span></div>
+        <div class="fp-nav"><button id="fpnext" title="${T('Next gate', 'Próximo portão')}">↑</button><button id="fpprev" title="${T('Previous gate', 'Portão anterior')}">↓</button></div>
+        <div class="fp-panel" id="fppanel"></div>
+      </div>
     </div>`);
 
   const go = () => { location.hash = '#/lutadores/ponte/' + encodeURIComponent($('#bdv').value) + ($('#bent').value ? '/' + $('#bent').value : ''); };
   $('#bdv').onchange = () => { $('#bent').value = ''; go(); };
   $('#bent').onchange = go;
 
-  const gates = [...document.querySelectorAll('.gate')], prog = $('#bprog'), label = $('#bgate');
-  const io = new IntersectionObserver(es => {
-    for (const e of es) if (e.isIntersecting) {
-      const pos = +e.target.dataset.pos;
-      prog.style.width = ((21 - pos) / 20 * 100) + '%';
-      label.textContent = pos === 1 ? T('The Throne', 'O Trono') : `${T('Gate', 'Portão')} ${21 - pos}/20 · #${pos}`;
-      e.target.classList.add('seen');
+  const wrap = $('#fpwrap'), panel = $('#fppanel'), bar = $('#fpbar'),
+    label = $('#fplabel'), count = $('#fpcount'),
+    els = [...document.querySelectorAll('.fp-gate')];
+  let cur = -1, ticking = false;
+
+  const panelHtml = gi => {
+    const x = gates[gi], pos = 20 - gi, p = S.F.get(x.id) || {}, an = S.an?.fighters?.[x.id];
+    const th = threats(an, ans), bw = bestWins(E, x.id);
+    const wp = entrant ? 1 / (1 + Math.exp(-(entrant.v - x.v) / U)) : null;
+    const next = gates[gi + 1];
+    return `${an?.sty ? `<p class="gate-style">${esc(styLabel(an.sty))}${p.team ? ' · ' + esc(p.team) : ''}${p.country ? ' · ' + esc(p.country) : ''}</p>` : ''}
+      <div class="gate-threats">${th.map(t => `<span class="threat"><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span>`).join('')}</div>
+      ${bw.length ? `<p class="fp-wins">${T('Greatest wins', 'Maiores vitórias')}: ${bw.map(w => `<b>${esc(S.F.get(mid(w.o.id))?.name || w.o.name)}</b> (${fmt(w.date)})`).join(' · ')}</p>` : ''}
+      <div class="fp-foot">
+        ${wp != null ? `<span class="gate-odds ${wp >= .5 ? 'up' : 'dn'}">${esc(S.F.get(entrant.id)?.name || '')}: <b>${Math.round(wp * 100)}%</b> ${T('to pass this gate', 'pra passar deste portão')}</span>` : `<span class="mu sm">${T('Last fight', 'Última luta')} ${fmt(x.last)}</span>`}
+        ${next ? `<span class="mu sm">${T('Next gate', 'Próximo portão')}: +${Math.max(0, Math.round(next.v - x.v))} WHR</span>` : `<span class="mu sm">🏆 ${T('Glory.', 'Glória.')}</span>`}
+        <a class="btn" href="#/fighter/${x.id}">${T('Profile', 'Ficha')}</a>
+      </div>`;
+  };
+
+  const render = () => {
+    ticking = false;
+    const r = wrap.getBoundingClientRect();
+    const total = wrap.offsetHeight - innerHeight;
+    const prog = Math.min(1, Math.max(0, -r.top / Math.max(1, total))); // 0..1 da travessia
+    const at = prog * 19; // posição contínua entre portões
+    els.forEach((el, gi) => {
+      const d = gi - at; // >0 à frente, <0 já passou
+      if (d < -0.9 || d > 5) { el.style.opacity = '0'; el.style.visibility = 'hidden'; return; }
+      const scale = d >= 0 ? 1 / (1 + d * 0.85) : 1 + (-d) * 1.6;
+      const y = d >= 0 ? -d * 46 : (-d) * 130;
+      el.style.visibility = 'visible';
+      el.style.transform = `translate(-50%, ${y}px) scale(${scale})`;
+      el.style.opacity = String(d >= 0 ? Math.max(.12, 1 - d * .24) : Math.max(0, 1 + d * 1.5));
+      el.style.zIndex = String(20 - Math.abs(Math.round(d)));
+      el.style.filter = d > 1.6 ? `blur(${Math.min(3, (d - 1.6) * 1.4)}px)` : '';
+    });
+    const gi = Math.min(19, Math.max(0, Math.round(at)));
+    bar.style.width = (prog * 100) + '%';
+    if (gi !== cur) {
+      cur = gi;
+      const pos = 20 - gi;
+      label.textContent = pos === 1 ? T('The Throne', 'O Trono') : `${T('Gate', 'Portão')} ${gi + 1} · #${pos}`;
+      count.textContent = `${gi + 1}/20`;
+      panel.innerHTML = panelHtml(gi);
     }
-  }, { rootMargin: '-35% 0px -45% 0px' });
-  gates.forEach(g => io.observe(g));
+  };
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(render); } };
+  addEventListener('scroll', onScroll, { passive: true });
+  const jump = dir => {
+    const total = wrap.offsetHeight - innerHeight;
+    const target = wrap.offsetTop + total * (Math.min(19, Math.max(0, cur + dir)) / 19);
+    scrollTo({ top: target, behavior: 'smooth' });
+  };
+  $('#fpnext').onclick = () => jump(1);
+  $('#fpprev').onclick = () => jump(-1);
+  render();
 }
