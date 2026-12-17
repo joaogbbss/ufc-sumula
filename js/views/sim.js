@@ -97,7 +97,8 @@ export function simOut(q) {
   h += `<div class="acts" style="margin-top:.6rem"><button id="shr">${T('Share card', 'Cartão para compartilhar')}</button><a class="btn" href="#/lab/sim/${q.a}/${q.b}/xray">${T('Open in X-Ray', 'Abrir no Raio-X')}</a></div>`;
   h += models(q, p); h += h2hHtml(q);
   if (!xa || !xb) return h + `<p class="empty">${T('Not enough fight stats in the database.', 'Sem estatísticas de luta suficientes na base.')}</p>`;
-  const gta = anA.gt != null ? anA.gt : ((oa.sg.Ground + 4 * oa.sub) + 6) / (oa.ct / 60 + 2), gtb = anB.gt != null ? anB.gt : ((ob.sg.Ground + 4 * ob.sub) + 6) / (ob.ct / 60 + 2);
+  const gtFb = o => Math.min(12, ((o.sg.Ground + 4 * o.sub) + 6) / (Math.max(o.ct / 60, o.sg.Ground / 6.5) + 3)) * (o.ct / 60) / (o.ct / 60 + 8); // intensidade × presença, igual ao analytics.py
+  const gta = anA.gt != null ? anA.gt : gtFb(oa), gtb = anB.gt != null ? anB.gt : gtFb(ob);
   const cha = anA.chin != null ? anA.chin : Math.round(100 / (1 + .45 * (xa.kda / Math.max(15 * G.kd / G.min, .05)))), chb = anB.chin != null ? anB.chin : Math.round(100 / (1 + .45 * (xb.kda / Math.max(15 * G.kd / G.min, .05))));
   const fSgn = v => v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(2);
   h += `<h2>${T('Striking and grappling profile (Raw + OPA™ Opponent-Adjusted)', 'Perfil de trocação e solo (Bruto + OPA™ Ajustado pelo Rival)')}</h2><div class="card" style="padding:.8rem 1.1rem">

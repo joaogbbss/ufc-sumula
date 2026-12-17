@@ -1472,7 +1472,14 @@ def main():
             kas = 100 * (ka + p0 * PRIOR_STRIKES) / (sa + PRIOR_STRIKES)
             ss = (sl + PRIOR_STRIKES) / (kd + p0 * PRIOR_STRIKES) if (kd + p0 * PRIOR_STRIKES) else None
             ct_m = max(d["ct"] / 60.0, d["gs"] / 6.5)
-            gt = min(12.0, ((d["gs"] + 4.0 * d["sb"]) + 3.0 * g_gt) / (ct_m + 3.0))
+            # Ameaça no solo = intensidade × presença. Só intensidade
+            # (dano/min de controle) infla striker que bate no solo após
+            # knockdown sem controlar (ex.: 59 golpes em 2,7 min de
+            # controle). O peso ct/(ct+8) exige volume real de controle:
+            # quem quase nunca está por cima não é ameaça no solo.
+            intensidade = min(12.0, ((d["gs"] + 4.0 * d["sb"]) + 3.0 * g_gt) / (ct_m + 3.0))
+            presenca = (d["ct"] / 60.0) / (d["ct"] / 60.0 + 8.0)
+            gt = intensidade * presenca
             leg_m = (d["leg"] + 1.5) / (d["t_st"] + 5.0)
             sub15 = 15.0 * (d["sb"] + 0.8) / (d["mn"] + 15.0)
             # Índice de Resistência de Queixo (0-100, média ~65): combina KDs sofridos + KOs sofridos por golpe absorvido + recência pós-KO
